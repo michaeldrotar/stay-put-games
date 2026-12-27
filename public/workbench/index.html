@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Workbench · Stay Put Games</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+* { box-sizing: border-box }
+body { margin: 0; padding: 24px clamp(16px, 4vw, 48px) 64px; background: #15171c; color: #f4efe4; font: 16px/1.45 system-ui, sans-serif }
+h1 { font-size: 24px; margin: 0 0 4px }
+h2 { font-size: 20px; margin: 48px 0 12px }
+a { color: #ffc83d }
+button, .pick label { font: inherit; font-weight: 600; min-height: 44px; padding: 0 14px; border: 1px solid #5b5e68; border-radius: 4px; background: #23262e; color: inherit; cursor: pointer }
+button { min-width: 6em }
+button:hover, .pick label:hover { background: #30343e }
+:focus-visible, .pick :focus-visible + span { outline: 3px solid #ffc83d; outline-offset: 2px }
+.row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-top: 12px }
+.pick { display: flex; align-items: center; border: 0; margin: 0; padding: 0 }
+.pick legend { float: left; margin-right: 10px; padding: 0; color: #b9b6ae }
+.pick label { display: flex; align-items: center; margin-left: -1px; border-radius: 0 }
+.pick label:has(:checked) { background: #ffc83d; border-color: #ffc83d; color: #15171c }
+.pick input { position: absolute; opacity: 0 }
+.screen { display: flex; justify-content: center; align-items: center; height: min(62vh, 720px); background: #000; border: 1px solid #3a3d46 }
+canvas { display: block; cursor: pointer }
+#seek { display: block; width: 100%; height: 32px; margin: 8px 0 0; accent-color: #ffc83d }
+#now { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; margin-left: auto }
+.note { color: #b9b6ae; margin: 8px 0 0 }
+.previews { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 24px; border-radius: 4px; background: #ffc83d; color: #15171c }
+.previews h3 { font-size: 16px; margin: 0 0 12px }
+.previews .clip { position: relative; isolation: isolate; margin-bottom: 16px; clip-path: polygon(0 2.5%, 98.8% 0, 100% 98%, 1.2% 100%) }
+.previews .framed { padding: 10px; background: #15171c }
+.previews .window { position: relative; isolation: isolate; background: #ffc83d }
+.previews video { display: block; width: 100%; height: auto }
+.previews .tinted video { filter: grayscale(1) brightness(.88) contrast(1.6) }
+.previews .tinted .window::before, .previews .tinted .window::after { content: ""; position: absolute; inset: 0; z-index: 1 }
+.previews .tinted .window::before { background: #ffc83d; mix-blend-mode: multiply }
+.previews .tinted .window::after { background: #15171c; mix-blend-mode: lighten }
+.logos { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 16px }
+.logos h3 { font-size: 16px; margin: 0 0 8px }
+.set { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.set > div { padding: 16px; border-radius: 4px; background: #ffc83d }
+.set > .white { background: #fff }
+.set > .night { background: #15171c; border: 1px solid #3a3d46 }
+.set > .night .ink { filter: invert(1) }
+.set .big { display: block; width: 100%; height: clamp(120px, 20vw, 260px) }
+.sizes { display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
+@media (max-width: 760px) { .previews, .logos, .set { grid-template-columns: 1fr } .screen { height: 56vw } .screen.tall { height: 62vh } }
+</style>
+</head>
+<body>
+<main>
+<h1>Workbench</h1>
+<p class="note">For judging the logo and the intro. Nothing links here.</p>
+
+<h2>Intro</h2>
+<div class="screen" id="screen"><canvas id="picture" role="img" aria-label="The intro at the chosen frame"></canvas></div>
+<input id="seek" type="range" min="0" value="0" aria-label="Frame">
+<div class="row">
+<button type="button" id="play">Play</button>
+<button type="button" id="restart">Restart</button>
+<output id="now"></output>
+</div>
+<form class="row" id="options">
+<fieldset class="pick"><legend>Shape</legend><label><input type="radio" name="shape" value="" checked><span>16:9</span></label><label><input type="radio" name="shape" value="wide"><span>Wide</span></label><label><input type="radio" name="shape" value="tall"><span>Tall</span></label></fieldset>
+<fieldset class="pick"><legend>Logo</legend><label><input type="radio" name="logo" value="" checked><span>Stays flat</span></label><label><input type="radio" name="logo" value="deep"><span>Gains depth</span></label></fieldset>
+<fieldset class="pick"><legend>Light</legend><label><input type="radio" name="light" value="" checked><span>As the U opens</span></label><label><input type="radio" name="light" value="glow"><span>Behind the U first</span></label></fieldset>
+</form>
+<p class="note">Left and right arrows move one frame, or ten with Shift. Space plays and pauses. The address keeps the frame and the version.</p>
+<p><a href="/?intro">See the homepage as a first-time visitor</a></p>
+
+<h2>Game previews</h2>
+<div class="previews" id="previews"></div>
+<p><button type="button" id="clips">Play the clips</button></p>
+
+<h2>Logo</h2>
+<div class="logos" id="logos"></div>
+</main>
+
+<script type="module">
+import { LENGTH, GROW } from '/intro/cues.js'
+import { follow, start as playFrom } from '/intro/clock.js'
+import { draw } from '/intro/scene.js'
+
+const FPS = 60
+const BLUR = 6 // drawings blended into each frame, the same as in the rendered videos
+const SHAPES = { '': [1920, 1080], wide: [2340, 1080], tall: [1080, 2340] }
+const $ = id => document.getElementById(id)
+const picture = $('picture'), screen = $('screen'), options = $('options').elements
+const layer = document.createElement('canvas')
+const sounds = ['sound', 'sound-glow'].map(name => Object.assign(new Audio(`/workbench/${name}.m4a`), { preload: 'auto' }))
+let frame = 0, playing = false, time = 0, last = 0
+
+const style = () => ({ flat: !options.logo.value, glow: options.light.value === 'glow' })
+const sound = () => sounds[Number(style().glow)]
+const frames = () => (LENGTH + (style().glow ? GROW : 0)) * FPS
+
+function render() {
+  const [w, h] = SHAPES[options.shape.value]
+  const size = Math.min(screen.clientWidth / w, screen.clientHeight / h)
+  const width = Math.round(w * size), height = Math.round(h * size), dpr = Math.min(devicePixelRatio, 2)
+  if (picture.width !== Math.round(width * dpr) || picture.height !== Math.round(height * dpr)) {
+    picture.width = layer.width = Math.round(width * dpr)
+    picture.height = layer.height = Math.round(height * dpr)
+    picture.style.width = `${width}px`
+    picture.style.height = `${height}px`
+  }
+  const g = picture.getContext('2d', { colorType: 'float16' }), // keeps the blend from shifting the colors
+     l = layer.getContext('2d')
+  for (let i = 0; i < BLUR; i++) {
+    draw(l, layer.width, layer.height, (frame + i / BLUR / 2) / FPS, style())
+    g.globalAlpha = 1 / (i + 1)
+    g.drawImage(layer, 0, 0)
+  }
+  $('seek').max = frames() - 1
+  $('seek').value = frame
+  $('now').textContent = `Frame ${frame} · ${(frame / FPS).toFixed(2)}s`
+}
+function remember() {
+  const version = [options.shape.value, options.logo.value, options.light.value].filter(Boolean)
+  history.replaceState(null, '', `#${[frame, ...version].join('-')}`)
+}
+function pause() {
+  playing = false
+  sounds.forEach(s => s.pause())
+  $('play').textContent = 'Play'
+  remember()
+}
+function start(from = frame) {
+  playing = true
+  time = from >= frames() - 1 ? 0 : from / FPS
+  last = performance.now()
+  hear()
+  $('play').textContent = 'Pause'
+}
+/** Plays the sound of the chosen version from the current moment. */
+function hear() {
+  sounds.forEach(s => s.pause())
+  playFrom(sound(), time).catch(() => {})
+}
+function go(n) {
+  if (playing) pause()
+  frame = Math.max(0, Math.min(frames() - 1, n))
+  render()
+  remember()
+}
+const toggle = () => (playing ? pause() : start())
+requestAnimationFrame(function tick(now) {
+  if (playing) {
+    time = follow(time, Math.min(0.1, Math.max(0, now - last) / 1000), sound())
+    frame = Math.min(frames() - 1, Math.floor(time * FPS))
+    render()
+    if (frame === frames() - 1) pause()
+  }
+  last = now
+  requestAnimationFrame(tick)
+})
+
+$('play').onclick = picture.onclick = toggle
+$('restart').onclick = () => start(0)
+$('seek').oninput = () => go(Number($('seek').value))
+$('options').onchange = event => {
+  screen.classList.toggle('tall', options.shape.value === 'tall')
+  frame = Math.min(frame, frames() - 1)
+  render()
+  remember()
+  if (playing && event.target.name === 'light') hear()
+}
+addEventListener('resize', render)
+addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const picking = event.target.matches('input[type=radio]')
+  const step = !picking && { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+  if (step) go(frame + step * (event.shiftKey ? 10 : 1))
+  else if (event.key === ' ' && !event.target.matches('button, a')) toggle()
+  else return
+  event.preventDefault()
+})
+
+for (const [title, look] of [['Framed, in color (in use)', 'framed'], ['Framed, tinted', 'framed tinted'], ['Seamless, tinted', 'tinted']]) {
+  const clip = name => `<div class="clip ${look}"><div class="window"><video src="https://${name}.stayputgames.com/media/demo.mp4" poster="https://${name}.stayputgames.com/media/demo.jpg" width="960" height="540" muted loop playsinline aria-hidden="true"></video></div></div>`
+  $('previews').insertAdjacentHTML('beforeend', `<section><h3>${title}</h3>${clip('marginoferror')}${clip('bellamy')}</section>`)
+}
+
+const videos = document.querySelectorAll('#previews video')
+let moving = false
+function move(value) {
+  moving = value
+  $('clips').textContent = moving ? 'Pause the clips' : 'Play the clips'
+  videos.forEach(v => (moving ? v.play().catch(() => {}) : v.pause()))
+}
+$('clips').onclick = () => move(!moving)
+move(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+for (const [title, suffix] of [['Crossed beams (in use)', ''], ['Chimney', '-chimney']]) {
+  const full = `/brand/stay-put-games${suffix}.svg`, short = `/brand/stay-put${suffix}.svg`, tile = `/brand/icon-tile${suffix}.svg`
+  const big = (src, cls) => `<div class="${cls}"><img class="big ink" src="${src}" alt=""></div>`
+  const sizes = src => [64, 32, 16].map(n => `<img src="${src}" width="${n}" height="${n}" alt="">`).join('')
+  $('logos').insertAdjacentHTML('beforeend', `<section><h3>${title}</h3><div class="set">${big(full, '')}${big(full, 'night')}${big(short, 'white')}${big(short, '')}<div class="white sizes">${sizes(tile)}</div><div class="night sizes">${sizes(tile)}</div></div>
+<p class="note">Files: <a href="${full}">full logo</a>, <a href="${short}">without GAMES</a>, <a href="/brand/icon${suffix}.svg">icon</a>, <a href="${tile}">tile</a></p></section>`)
+}
+
+const [from, ...version] = location.hash.slice(1).split('-')
+for (const name of ['shape', 'logo', 'light']) {
+  const choice = [...options[name]].find(o => o.value && version.includes(o.value))
+  if (choice) choice.checked = true
+}
+screen.classList.toggle('tall', options.shape.value === 'tall')
+go(Number(from) || 0)
+</script>
+</body>
+</html>

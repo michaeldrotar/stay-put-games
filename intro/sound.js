@@ -1,8 +1,7 @@
-import { LENGTH, LAND, LATCH, SWING, OPEN, FLOP, PUSH, WHITE } from './cues.js'
+import { LENGTH, LAND, GLOW, GROW, LATCH, SWING, OPEN, FLOP, PUSH, WHITE, HOME } from '../public/intro/cues.js'
 
 export const RATE = 48000
 const TAU = Math.PI * 2
-const N = Math.round(LENGTH * RATE)
 
 const note = name => 440 * 2 ** (({ C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 })[name[0]] / 12 + Number(name.at(-1)) - 4)
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -28,13 +27,15 @@ function filter() {
   }
 }
 
-/** The whole soundtrack as [left, right], normalized. */
-export function soundtrack() {
+/** The whole soundtrack as [left, right], normalized. For the homepage, it settles once the door is open. `glow` adds the light coming on. */
+export function soundtrack({ home = false, glow = false } = {}) {
+  const late = glow ? GROW : 0
+  const N = Math.round((LENGTH + late) * RATE)
   const dry = [new Float32Array(N), new Float32Array(N)]
   const send = [new Float32Array(N), new Float32Array(N)]
 
-  const play = (at, seconds, { gain = 1, pan = 0, room = 0.2 }, voice) => {
-    const start = Math.round(at * RATE)
+  const play = (at, seconds, { gain = 1, pan = 0, room = 0.2, growing = false }, voice) => {
+    const start = Math.round((at > GLOW && !growing ? at + late : at) * RATE)
     const l = gain * Math.cos(((pan + 1) * Math.PI) / 4), r = gain * Math.sin(((pan + 1) * Math.PI) / 4)
     for (let i = 0; i < seconds * RATE && start + i < N; i++) {
       const t = i / RATE
@@ -100,6 +101,11 @@ export function soundtrack() {
     wood(LAND.games[i], 420 + i * 40, { gain: 0.14, pan: (i - 2) * 0.25 })
   })
 
+  if (glow) {
+    pad(GLOW, ['C3', 'G3', 'E4'], GROW + 1.2, GROW, t => 180 + 900 * ramp(t, GLOW, GLOW + GROW) ** 2, { gain: 0.4, growing: true })
+    ;['C4', 'G4', 'C5', 'E5', 'G5', 'B5'].forEach((name, i) => marimba(GLOW + 0.25 + i * 0.5, name, { gain: 0.04 + i * 0.02, room: 0.8, pan: i % 2 ? 0.3 : -0.3, growing: true }))
+  }
+
   // The latch, then a slow wooden creak as the U swings in.
   wood(LATCH, 620, { gain: 0.3, room: 0.5 })
   wood(LATCH + 0.07, 480, { gain: 0.22, room: 0.5 })
@@ -118,10 +124,12 @@ export function soundtrack() {
   // Light pours out: a warm chord that opens up with the door, and grows on the way in.
   const bright = t => 260 + 700 * ramp(t, LATCH, SWING) + 2300 * ramp(t, SWING, OPEN + 0.2) ** 2 + 3200 * ramp(t, PUSH, WHITE) ** 2
   pad(LATCH, ['C3', 'G3', 'D4', 'E4', 'B4'], PUSH - LATCH + 0.9, 1.3, bright, { gain: 0.42 })
-  pad(PUSH, ['F3', 'C4', 'E4', 'A4', 'D5'], WHITE - PUSH + 0.35, 0.8, bright, { gain: 0.46 })
+  if (!home) pad(PUSH, ['F3', 'C4', 'E4', 'A4', 'D5'], WHITE - PUSH + 0.35, 0.8, bright, { gain: 0.46 })
   bass(SWING, 'C2', PUSH - SWING, { gain: 0.3 })
-  bass(PUSH, 'F1', 0.8, { gain: 0.36 })
-  bass(PUSH + 0.75, 'G1', 0.75, { gain: 0.38 })
+  if (!home) {
+    bass(PUSH, 'F1', 0.8, { gain: 0.36 })
+    bass(PUSH + 0.75, 'G1', 0.75, { gain: 0.38 })
+  }
 
   // GAMES gets knocked flat, last letter first.
   FLOP.forEach((at, i) => {
@@ -131,21 +139,27 @@ export function soundtrack() {
     marimba(down, ['C5', 'D5', 'E5', 'G5', 'B5'][i], { gain: 0.24, pan })
   })
 
-  // Flying in.
-  const run = ['C5', 'E5', 'F5', 'A5', 'C6', 'A5', 'G5', 'B5', 'D6', 'G6', 'B6', 'D7']
-  run.forEach((name, i) => marimba(PUSH + i * 0.125, name, { gain: 0.1 + i * 0.009, pan: i % 2 ? 0.4 : -0.4 }))
-  sweep(PUSH, WHITE - PUSH + 0.25, k => (k < 0.86 ? (k / 0.86) ** 3 : (1 - k) / 0.14), k => 300 + 3800 * k ** 2, 0.9, { gain: 0.3 })
+  if (home) {
+    ;['C4', 'G4', 'C5', 'E5', 'G5'].forEach((name, i) => marimba(HOME + i * 0.09, name, { gain: 0.24, room: 0.7, pan: (i - 2) * 0.25 }))
+    bass(HOME, 'C2', 1.6, { gain: 0.3 })
+    pad(HOME, ['C3', 'G3', 'E4', 'C5'], LENGTH - HOME - 0.2, 0.3, t => 2400 - 1900 * ramp(t, HOME, LENGTH), { gain: 0.24 })
+  } else {
+    // Flying in.
+    const run = ['C5', 'E5', 'F5', 'A5', 'C6', 'A5', 'G5', 'B5', 'D6', 'G6', 'B6', 'D7']
+    run.forEach((name, i) => marimba(PUSH + i * 0.125, name, { gain: 0.1 + i * 0.009, pan: i % 2 ? 0.4 : -0.4 }))
+    sweep(PUSH, WHITE - PUSH + 0.25, k => (k < 0.86 ? (k / 0.86) ** 3 : (1 - k) / 0.14), k => 300 + 3800 * k ** 2, 0.9, { gain: 0.3 })
 
-  // Home.
-  thump(WHITE, { gain: 0.8 })
-  bass(WHITE, 'C2', 1, { gain: 0.42 })
-  ;['C4', 'G4', 'C5', 'E5', 'G5', 'C6'].forEach((name, i) => marimba(WHITE + i * 0.012, name, { gain: 0.26, room: 0.7, pan: (i - 2.5) * 0.2 }))
-  pad(WHITE, ['C3', 'G3', 'E4', 'C5'], LENGTH - WHITE, 0.04, () => 2400, { gain: 0.3 })
+    // Home.
+    thump(WHITE, { gain: 0.8 })
+    bass(WHITE, 'C2', 1, { gain: 0.42 })
+    ;['C4', 'G4', 'C5', 'E5', 'G5', 'C6'].forEach((name, i) => marimba(WHITE + i * 0.012, name, { gain: 0.26, room: 0.7, pan: (i - 2.5) * 0.2 }))
+    pad(WHITE, ['C3', 'G3', 'E4', 'C5'], LENGTH - WHITE, 0.04, () => 2400, { gain: 0.3 })
+  }
 
   const wet = reverb(send)
   const mix = [0, 1].map(c => dry[c].map((v, i) => v + wet[c][i]))
   for (const channel of mix) channel.forEach((v, i) => {
-    channel[i] = Math.tanh(v * 0.75) * ramp(LENGTH - i / RATE, 0, 0.35)
+    channel[i] = Math.tanh(v * 0.75) * ramp(LENGTH + late - i / RATE, 0, 0.35)
   })
   const peak = Math.max(...mix.map(c => c.reduce((m, v) => Math.max(m, Math.abs(v)), 0)))
   return mix.map(c => c.map(v => (v / peak) * 0.6))
@@ -153,6 +167,7 @@ export function soundtrack() {
 
 /** A small wooden room. */
 function reverb(input) {
+  const N = input[0].length
   return input.map((x, side) => {
     const y = new Float32Array(N)
     for (const size of [1557, 1617, 1491, 1422, 1277, 1356, 1188, 1116]) {
