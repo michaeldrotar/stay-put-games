@@ -1,0 +1,14 @@
+{
+  "name": "stay-put-games",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "serve public",
+    "render": "node intro/render.js"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "ffmpeg-static": "^5.3.0",
+    "serve": "^14.2.8"
+  }
+}
