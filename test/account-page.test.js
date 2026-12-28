@@ -9,28 +9,33 @@ import schema from '../convex/schema.js'
 
 const modules = { '../convex/_generated/api.js': () => import('../convex/_generated/api.js'), '../convex/saves.js': () => import('../convex/saves.js') }
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
-const TYPES = { html: 'text/html', js: 'text/javascript', svg: 'image/svg+xml' }
+const TYPES = { html: 'text/html', js: 'text/javascript', svg: 'image/svg+xml', css: 'text/css' }
+const GAME = `<!DOCTYPE html><html lang="en"><title>A game</title><meta name="viewport" content="width=device-width"><style>body { margin: 0 }</style>
+<link rel="stylesheet" href="http://localhost/header/header.css"><script async type="module" src="http://localhost/header/header.js"></script>
+<stay-put-header role="navigation" aria-label="Stay Put Games"><a href="http://localhost/">Stay Put Games</a></stay-put-header><main><h1>Hello</h1></main></html>`
 
-// The page with the real store behind it, and a stand-in for Clerk that signs in at once.
+// The page with the real store behind it, and a stand-in for Clerk that signs in at once and remembers it in a cookie, as Clerk does.
 async function open(t, { signedIn = true } = {}) {
   const ada = convexTest(schema, modules).withIdentity({ subject: 'ada' })
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 320, height: 700 }, reducedMotion: 'reduce' })
+  if (signedIn) await page.context().addCookies([{ name: '__client_uat', value: '1', domain: 'localhost', path: '/' }])
   await page.route('**/*', async (route, request) => {
     const { hostname, port, pathname } = new URL(request.url())
     if (hostname.endsWith('clerk.accounts.dev')) return route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: pathname.includes('clerk-js') ? `
-      const listeners = [], set = user => { Clerk.user = user; Clerk.session = user && { getToken: async () => 'pass' }; listeners.forEach(tell => tell()) }
+      const listeners = [], set = user => { document.cookie = '__client_uat=' + (user ? 1 : 0) + ';path=/'; Clerk.user = user; Clerk.session = user && { getToken: async () => 'pass' }; listeners.forEach(tell => tell()) }
       const ada = { id: 'ada', primaryEmailAddress: { emailAddress: 'ada@example.com' }, delete: async () => set(null) }
-      window.Clerk = { user: null, session: null, load: async () => ${signedIn} && set(ada), addListener: tell => listeners.push(tell), openSignIn: () => set(ada), signOut: async then => { set(null); then() } }` : '' })
+      window.Clerk = { user: null, session: null, load: async () => { if (/__client_uat=1/.test(document.cookie)) set(ada) }, addListener: tell => listeners.push(tell), mountSignIn: form => { const go = document.createElement('button'); go.textContent = 'Continue'; go.onclick = () => set(ada); form.append(go) }, signOut: async then => { set(null); then() } }` : '' })
     if (port === '3230') {
       if (request.method() === 'OPTIONS') return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
       const { path, args } = request.postDataJSON(), value = await ada[pathname.endsWith('query') ? 'query' : 'mutation'](api.saves[path.split(':')[1]], args)
       return route.fulfill({ json: { status: 'success', value }, headers: { 'access-control-allow-origin': '*' } })
     }
     if (hostname !== 'localhost') return route.abort()
-    const file = pathname === '/account' ? '/account/index.html' : pathname
-    return route.fulfill({ body: await readFile(new URL(`../public${file}`, import.meta.url)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream' })
+    if (port === '7000') return route.fulfill({ body: GAME, contentType: 'text/html; charset=utf-8' })
+    const file = /^\/(account|sign-in)$/.test(pathname) ? `${pathname}/index.html` : pathname
+    return route.fulfill({ body: await readFile(new URL(`../public${file}`, import.meta.url)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } })
   })
   const save = (slot, data, base = 0, extra = {}) => ada.mutation(api.saves.push, { game: 'riftwright', slot, data, version: 1, note: data, base, ...extra })
   const accessible = async state => {
@@ -48,6 +53,7 @@ test('a guest can sign in and out', async t => {
   await button.waitFor()
   await accessible('signed out')
   await button.click()
+  await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByText('Signed in as ada@example.com.').waitFor()
   await page.getByText('Nothing yet.').waitFor()
   await page.getByRole('button', { name: 'Sign out' }).click()
@@ -90,4 +96,35 @@ test('deleting the account deletes its saves', async t => {
   await page.getByRole('button', { name: 'Delete everything' }).click()
   await page.getByText('Your account and everything in it is deleted.').waitFor()
   assert.deepEqual((await ada.query(api.saves.all, {})).saves, [])
+})
+
+test('signing in from a game’s strip comes back to the game', async t => {
+  const { page, accessible } = await open(t, { signedIn: false }), game = 'http://localhost:7000/maps?by=ada'
+  await page.goto(game)
+  const enter = page.getByRole('link', { name: 'Sign in' })
+  await enter.waitFor()
+  await accessible('signed out of the strip')
+  await enter.click()
+  await page.getByRole('button', { name: 'Continue' }).waitFor()
+  await accessible('sign-in page')
+  assert.equal(await page.getByRole('link', { name: 'Not now' }).getAttribute('href'), game)
+  await page.getByRole('button', { name: 'Continue' }).click()
+
+  await page.waitForURL(game)
+  const who = page.getByRole('button', { name: 'Account' })
+  await who.click()
+  await page.getByText('ada@example.com').waitFor()
+  await accessible('menu')
+  assert.equal(await page.getByRole('link', { name: 'Your account' }).getAttribute('href'), 'http://localhost/account')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await enter.waitFor()
+  assert.ok(await who.isHidden())
+})
+
+test('sign-in never sends people to someone else’s site', async t => {
+  const { page } = await open(t)
+  for (const back of ['https://example.com/', 'http://localhost.example.com/', 'javascript:alert(1)', 'nonsense']) {
+    await page.goto(`http://localhost/sign-in?back=${encodeURIComponent(back)}`)
+    await page.waitForURL('http://localhost/account')
+  }
 })

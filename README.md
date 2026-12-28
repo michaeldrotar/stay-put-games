@@ -48,6 +48,12 @@ It covers the page, plays for 8 seconds, ends on white (`#fffaf0`) and fades awa
    <stay-put-header role="navigation" aria-label="Stay Put Games"><a href="https://www.stayputgames.com/">Stay Put Games</a></stay-put-header>
    ```
 
+3. If the game has accounts, load [header.js](public/header/header.js) too. It adds Sign in at the right of the strip, or the player's name with a menu for their account:
+
+   ```html
+   <script async type="module" src="https://www.stayputgames.com/header/header.js"></script>
+   ```
+
 It is 32 pixels high, so take that off anything as tall as the window, and add it to the `top` of anything else that sticks. Leave it off `/play` and other pages where the game is on, and off kids' games.
 
 ## Change the intro
@@ -120,7 +126,7 @@ To add a game:
    if (available) account = openAccount(game, ({ signedIn, status }) => { /* redraw */ })
    ```
 
-3. Give the player a button that calls `account.signIn()`, or a link to `ACCOUNT_PAGE` once they are signed in. Sign-in opens the page again, so offer it where nothing can be lost.
+3. Give the player a button that calls `account.signIn()`, or a link to `ACCOUNT_PAGE` once they are signed in. It leaves for [the sign-in page](public/sign-in/index.html), which brings them back, so offer it where nothing can be lost.
 4. Call `account.check()` when the game becomes idle, if `status` is `waiting`.
 5. Add the account to the game's privacy page.
 

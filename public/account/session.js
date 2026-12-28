@@ -6,6 +6,16 @@ const STORE = LOCAL ? 'http://127.0.0.1:3230' : ''
 export const available = !!STORE && (LOCAL || /(^|\.)stayputgames\.com$/.test(location.hostname))
 export const ACCOUNT_PAGE = new URL('./', import.meta.url).href.replace(/\/$/, '')
 
+// People only get sent back to our own sites.
+const OURS = LOCAL ? [/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/] : [/^https:\/\/([a-z]+\.)?stayputgames\.com$/]
+export const signInPage = back => `${new URL('../sign-in', import.meta.url).href}?back=${encodeURIComponent(back)}`
+export function wayBack() {
+  try {
+    const back = new URL(new URLSearchParams(location.search).get('back'))
+    return OURS.some(ours => ours.test(back.origin)) ? back.href : null
+  } catch { return null }
+}
+
 // Clerk leaves this cookie for every stayputgames.com address. It is above zero while someone is signed in.
 export const maySignedIn = () => /(^|; )__client_uat\w*=[1-9]/.test(document.cookie)
 
@@ -24,12 +34,11 @@ async function load() {
     script(`https://${CLERK}/npm/@clerk/ui@1/dist/ui.browser.js`),
     script(`https://${CLERK}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, { 'data-clerk-publishable-key': key }),
   ])
-  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, afterSignOutUrl: location.href, localization })
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, afterSignOutUrl: location.href, allowedRedirectOrigins: OURS, localization })
   return window.Clerk
 }
-// Said before anyone makes an account, in every game.
-const NOTICE = 'We can see, use and show everything saved in your account.'
-const localization = { signIn: { start: { subtitle: NOTICE, subtitleCombined: NOTICE } }, signUp: { start: { subtitle: NOTICE } } }
+const code = { title: 'Check your email', subtitle: 'Enter the code we sent to' }
+const localization = { signIn: { emailCode: code }, signUp: { emailCode: code } }
 
 let session
 export const openSession = () => session ??= load().catch(error => { session = undefined; throw error })
@@ -49,10 +58,7 @@ export async function followUser(onUser) {
   update()
 }
 
-export async function signIn() {
-  const clerk = await openSession()
-  clerk.openSignIn({ withSignUp: true, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href })
-}
+export const signIn = async () => location.assign(signInPage(location.href))
 
 const QUERIES = ['pull', 'all', 'read']
 // Browsers let a small `keepalive` request finish after the page closes.

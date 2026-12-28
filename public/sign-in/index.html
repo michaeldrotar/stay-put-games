@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Stay Put Games</title>
+<meta name="description" content="Sign in or create an account. It works in every Stay Put Games game.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#ffc83d">
+<style>
+:root { --night: #15171c; --beam: #ffc83d }
+* { box-sizing: border-box }
+html { background: var(--beam) }
+body { display: grid; justify-items: center; align-content: start; margin: 0; padding: clamp(24px, 7svh, 72px) 20px 48px; color: var(--night); font: 17px/1.5 system-ui, sans-serif; text-align: center }
+[hidden] { display: none !important }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+a { color: inherit; font-weight: 700; text-underline-offset: 3px }
+a:focus-visible { outline: 3px solid; outline-offset: 4px }
+.studio { display: block }
+.studio img { display: block; width: clamp(120px, 22svh, 180px); height: auto }
+main { width: 100%; max-width: 380px }
+h1 { margin: 28px 0 0; font-size: 32px; line-height: 1.1; font-weight: 900; letter-spacing: -.02em; text-wrap: balance }
+p { margin: 10px 0 0; text-wrap: balance }
+/* Keeps its place while the form loads. */
+#form { display: grid; align-items: start; min-height: 296px; margin-top: 24px }
+/* The page has its own heading. */
+:is(.cl-signIn-start, .cl-signUp-start) .cl-header { display: none }
+.note { font-size: 14px }
+#back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px }
+</style>
+</head>
+<body>
+<header><a class="studio" href="/"><img src="/brand/stay-put-games.svg" width="1206" height="1168.5" alt=""><span class="hidden">Stay Put Games</span></a></header>
+<main>
+<h1>Sign in or create an account</h1>
+<p>One account for every Stay Put Games game.</p>
+<div id="form"><p id="status" role="status"></p></div>
+<p class="note">We can see, use and show everything saved in your account. <a href="/terms#yours">Terms</a></p>
+<a id="back" href="/">Not now</a>
+</main>
+<script type="module" src="/sign-in/page.js"></script>
+</body>
+</html>
