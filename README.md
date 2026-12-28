@@ -78,6 +78,20 @@ Only `*.stayputgames.com` counts, so local copies, previews and tests send nothi
 
 PostHog needs **Cookieless tracking** turned on in the project's Web analytics settings, or it drops the counts. A $0 billing limit there stops a busy month from costing anything.
 
+## Relay passes
+
+[api/ice.js](api/ice.js) lets a game's online match use Cloudflare's relay when the players' browsers can't reach each other. It's the only place that gives out passes. Cloudflare charges after 1,000 GB a month and doesn't stop by itself, so passes stop at 800 GB, counted across every game, until the next month. The count is checked about once an hour, and a pass lasts an hour. Without a pass, players connect directly or through the game's own server.
+
+To use it in a game, add this rewrite to its `vercel.json`: `{ "source": "/api/ice", "destination": "https://www.stayputgames.com/api/ice" }`. Then `POST` to `/api/ice` and hand its `iceServers` to `RTCPeerConnection`.
+
+It needs these settings in Vercel, and gives out no passes without them:
+
+| Setting | From Cloudflare |
+| --- | --- |
+| `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_KEY_SECRET` | The TURN server's ID and API token |
+| `CLOUDFLARE_ACCOUNT_ID` | The account's ID |
+| `CLOUDFLARE_USAGE_TOKEN` | A token that can only read Account Analytics |
+
 ## Workbench
 
 `/workbench` steps through the intro frame by frame and compares versions of the intro, the game previews and the logo. It isn't linked or indexed.
