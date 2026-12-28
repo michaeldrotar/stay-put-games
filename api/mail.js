@@ -2,6 +2,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 const MINUTE = 60_000
+// Never one of the owner's own addresses: Gmail would take the email for one the owner wrote, and reply to itself.
+const FORWARDER = 'forwarder@stayputgames.com'
 
 /** Whether Resend sent this, and just now. */
 function signed(headers, body) {
@@ -31,15 +33,17 @@ async function forward({ inbox_id, email_id, email: { from, reply_to } }, delive
     resend(`/emails/receiving/${email_id}?html_format=cid`),
     resend(`/emails/receiving/${email_id}/attachments?limit=100`)
   ])
-  // It has to come from our own address to be delivered, so the name says who wrote it, and a reply goes to them.
+  // It has to come from our own domain to be delivered, so the name says who wrote it, and a reply goes to them.
+  // It is addressed to our own address, so that the owner's mailbox replies as that address.
   const [, name, address] = from.match(/^(.*?)\s*<(.+)>$/) ?? [, '', from]
   const writer = [name.replace(/["\\\r\n]/g, ''), name ? `(${address})` : address].join(' ').trim()
   await resend('/emails', {
     method: 'POST',
     headers: { 'Idempotency-Key': delivery }, // Resend may call twice for one email
     body: JSON.stringify({
-      from: `"${writer}" <${email_address}>`,
-      to: process.env.MAIL_TO,
+      from: `"${writer}" <${FORWARDER}>`,
+      to: email_address,
+      bcc: process.env.MAIL_TO,
       reply_to: reply_to?.length ? reply_to : address,
       subject: subject || '(no subject)',
       html: html ?? undefined,
@@ -62,7 +66,9 @@ export async function POST(request) {
   const { type, data } = JSON.parse(body)
   if (type !== 'inbox.email.received' || !data.email || data.thread?.folder === 'spam') return new Response(null, { status: 204 })
   try {
-    await forward(data, request.headers.get('svix-id'))
+    // The copy that reaches our own address has done its job.
+    if (data.email.from.includes(FORWARDER)) await resend(`/inboxes/${data.inbox_id}/threads/${data.thread_id}`, { method: 'DELETE' })
+    else await forward(data, request.headers.get('svix-id'))
     return new Response(null, { status: 204 })
   } catch (error) {
     console.error('Not forwarded:', error.message)
