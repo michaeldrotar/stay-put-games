@@ -55,7 +55,7 @@ Each game has a silent [demo video](#demo-videos) and a still. Describe the vide
 
 A game's name links to its home page and Play goes straight into the game. A game can have one quieter button for its other main feature, such as Margin of Error's level editor.
 
-[AGENTS.md](AGENTS.md) has the rules for every game's site, new games, feel and accessibility.
+[AGENTS.md](AGENTS.md) has this site's rules for feel and accessibility. [GAMES.md](GAMES.md) is the guide to making a game.
 
 ## Count visits and play
 
