@@ -6,14 +6,14 @@ import { runInNewContext } from 'node:vm'
 const SCRIPT = readFileSync(new URL('../public/count.js', import.meta.url), 'utf8')
 
 /** Opens a page in a pretend browser and collects what it sends. */
-function open(address, { referrer = '', browser = {}, stored = {}, ids = {} } = {}) {
-  const sent = [], listeners = {}
+function open(address, { referrer = '', browser = {}, stored = {}, ids = {}, game = {} } = {}) {
+  const sent = [], listeners = {}, frames = []
   const listen = (type, listener) => (listeners[type] ??= []).push(listener)
   const url = new URL(address), storage = new Map(Object.entries(stored))
   let now = 1_800_000_000_000
   const document = { referrer, hidden: false, addEventListener: listen, getElementById: id => ids[id] ?? null }
-  runInNewContext(SCRIPT, {
-    document, URL, URLSearchParams, Intl,
+  const window = {
+    ...game, document, URL, URLSearchParams, Intl,
     location: { hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash, origin: url.origin },
     navigator: { userAgent: 'Mozilla/5.0 Chrome/159.0', ...browser },
     screen: { width: 1920, height: 1080 },
@@ -21,19 +21,24 @@ function open(address, { referrer = '', browser = {}, stored = {}, ids = {} } = 
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     Date: { now: () => now },
     addEventListener: listen,
+    requestAnimationFrame: draw => frames.push(draw),
     fetch: async (to, request) => { sent.push({ to, ...JSON.parse(request.body), credentials: request.credentials }) }
-  })
+  }
+  window.window = window
+  runInNewContext(SCRIPT, window)
   const fire = (type, event = {}) => listeners[type]?.forEach(listener => listener(event))
   return {
-    sent, fire,
+    sent, fire, window,
     wait(seconds) { now += seconds * 1000 },
-    play(seconds) { for (let i = 0; i <= seconds; i++) { if (i) now += 1000; fire('pointermove') } },
+    play(seconds, type = 'pointermove', event = { pointerType: 'mouse' }) { for (let i = 0; i <= seconds; i++) { if (i) now += 1000; fire(type, event) } },
+    draw(seconds, rate) { for (let i = 0; i < seconds * rate; i++) { now += 1000 / rate; if (i % rate === 0) fire('pointermove', { pointerType: 'mouse' }); frames.splice(0).forEach(draw => draw(now)) } },
     hide() { document.hidden = true; fire('visibilitychange') },
     return() { document.hidden = false; fire('visibilitychange') }
   }
 }
 const GAME = 'https://parallax.stayputgames.com/play'
-const seconds = page => page.sent.filter(({ event }) => event === 'game_left').map(({ properties }) => properties.seconds)
+const events = (page, name) => page.sent.filter(({ event }) => event === name).map(({ properties }) => properties)
+const seconds = page => events(page, 'game_left').map(({ seconds }) => seconds)
 
 test('a visit says which site and page it was, and where it came from', () => {
   const [visit, ...rest] = open('https://parallax.stayputgames.com/?utm_source=newsletter', { referrer: 'https://www.stayputgames.com/secret?q=1' }).sent
@@ -99,6 +104,42 @@ test('a page that is not a game sends no play time', () => {
   page.play(100)
   page.hide()
   assert.equal(page.sent.length, 1)
+})
+
+test('leaving a game says how it was played and how smoothly it ran', () => {
+  const page = open(GAME, { game: { counting: () => ({ phase: 4 }) } })
+  page.play(5)
+  page.play(30, 'keydown')
+  page.draw(10, 60)
+  page.draw(10, 20)
+  page.hide()
+  const [{ input, fps, slow_share, phase }] = events(page, 'game_left')
+  assert.deepEqual({ input, phase }, { input: 'keys', phase: 4 })
+  assert.ok(fps > 37 && fps < 43, `${fps} frames a second`)
+  assert.ok(slow_share > 0.4 && slow_share < 0.6, `${slow_share} of the time was slow`)
+})
+
+test('what happens in a game is counted, even from before the script arrived', () => {
+  const page = open(GAME, { game: { counts: [['match_started', { rival: 'Pip' }]] } })
+  page.play(20)
+  page.window.counts.push(['match_over', { won: true }])
+  assert.partialDeepStrictEqual(events(page, 'match_started'), [{ rival: 'Pip', played: 0, $pathname: '/play' }])
+  assert.partialDeepStrictEqual(events(page, 'match_over'), [{ won: true, played: 20 }])
+})
+
+test('an error says its kind and place, and never its message or a save', () => {
+  const page = open(GAME), error = new TypeError('private')
+  page.fire('error', { message: 'private', error, filename: 'https://parallax.stayputgames.com/assets/play.js', lineno: 3, colno: 14 })
+  page.fire('error', { message: 'private', error, filename: 'https://parallax.stayputgames.com/play?save=private#private', lineno: 1, colno: 2 })
+  page.fire('error', { message: 'private', error, filename: 'chrome-extension://private/content.js', lineno: 1, colno: 1 })
+  assert.deepEqual(events(page, 'game_error').map(({ error, at }) => [error, at]), [['TypeError', '/assets/play.js:3:14'], ['TypeError', '/play:1:2']])
+  assert.doesNotMatch(JSON.stringify(page.sent), /private/)
+})
+
+test('a game that keeps failing is counted three times at most', () => {
+  const page = open(GAME)
+  for (let i = 0; i < 10; i++) page.fire('unhandledrejection', { reason: new Error('again') })
+  assert.equal(events(page, 'game_error').length, 3)
 })
 
 test('the button on a privacy page turns counting off and on', () => {

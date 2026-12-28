@@ -70,13 +70,23 @@ To add a site at `*.stayputgames.com`:
 | Event | When | Tells you |
 | --- | --- | --- |
 | `$pageview` | A page opens | `$host` is the site, `$pathname` the page and `$referring_domain` where the visitor came from. A visit to `/play` means they went on to play. |
-| `game_left` | Someone leaves `/play` or switches away from it | `seconds` they played since the last one, without pauses longer than 30 seconds |
+| `game_left` | Someone leaves `/play` or switches away from it | `seconds` they played since the last one, without pauses longer than 30 seconds. `input` is what they mostly used, `fps` the average frame rate and `slow_share` the share of the time below 30. |
+| `game_error` | Something fails on `/play` | `error` is its kind and `at` its place in the code. Its message isn't sent, because it could quote a save. |
+
+A game adds its own events, and what it adds to `game_left`, without waiting for the script:
+
+```js
+(window.counts ??= []).push(['match_over', { won: true }])
+window.counting = () => ({ phase: 4 })
+```
+
+Each says how many seconds had been `played` since the page opened. The game's README lists them: [Parallax](https://github.com/michaeldrotar/parallax#counting-visits-and-play), [Opposition](https://github.com/michaeldrotar/opposition#counting-visits-and-play), [Riftwright](https://github.com/michaeldrotar/riftwright#counting-visits-and-play).
 
 A visitor has the same code on every site for one day, so PostHog can follow the way from this homepage into a game.
 
 Only `*.stayputgames.com` counts, so local copies, previews and tests send nothing. Neither do addresses with `?dev`, robots, browsers that send Do Not Track or Global Privacy Control, and people who turned counting off. Never send anything that could identify a player, and list everything that is sent on the privacy pages.
 
-PostHog needs **Cookieless tracking** turned on in the project's Web analytics settings, or it drops the counts. A $0 billing limit there stops a busy month from costing anything.
+PostHog needs **Cookieless tracking** turned on in the project's Web analytics settings, or it drops the counts. The project is on PostHog's free plan, with 1,000,000 events a month, and has no paid subscription.
 
 ## Relay passes
 
