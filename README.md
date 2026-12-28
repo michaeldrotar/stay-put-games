@@ -106,6 +106,62 @@ Only `*.stayputgames.com` counts, so local copies, previews and tests send nothi
 
 PostHog needs **Cookieless tracking** turned on in the project's Web analytics settings, or it drops the counts. The project is on PostHog's free plan, with 1,000,000 events a month, and has no paid subscription.
 
+## Keep saves in an account
+
+A Stay Put Games account is one sign-in for every game. [account.js](public/account/account.js) lets a game keep its saves in it. The game saves in the browser as always, with or without an account, and the script keeps the account up to date: every 5 minutes, when the player leaves, and when they come back.
+
+To add a game:
+
+1. List it in [games.js](public/account/games.js) with its slots, and deploy the store.
+2. Load the script once the game's own `visibilitychange` and `pagehide` listeners are in place, so that the game saves first. If it can't load, carry on without it.
+
+   ```js
+   const { available, openAccount, ACCOUNT_PAGE } = await import('https://www.stayputgames.com/account/account.js')
+   if (available) account = openAccount(game, ({ signedIn, status }) => { /* redraw */ })
+   ```
+
+3. Give the player a button that calls `account.signIn()`, or a link to `ACCOUNT_PAGE` once they are signed in. Sign-in opens the page again, so offer it where nothing can be lost.
+4. Call `account.check()` when the game becomes idle, if `status` is `waiting`.
+5. Add the account to the game's privacy page.
+
+`game` is an object with:
+
+| | |
+| --- | --- |
+| `id`, `version` | Its name in `games.js`, and the number of its save format. An older version never replaces a newer save. |
+| `read(slot)` | The save as text, `null` if there is none, or `undefined` if there is one that can't be read |
+| `write(slot, text)` | Stores it on the device, or erases it for `null`. Gives `false` if that didn't work. |
+| `idle()` | Whether saves can be replaced now, such as on the title screen |
+| `describe(text)` | A short line that tells the player which save it is |
+| `progress(text)` | Optional. The part of a save that matters, such as everything except the play time. If only the rest differs, nothing is sent and nobody is asked. |
+| `choose({ slot, here, online, savedAt })` | Asks which of two versions to use. Gives `'here'`, `'online'`, or nothing to ask later. |
+| `adopt(texts)` | Asks whether a new account should start with a copy of what another account saved on this device |
+
+`status` is `saving`, `saved`, `offline`, `waiting`, `outdated` (the game has to be reloaded), `unreadable` or `null`. [Riftwright](https://github.com/michaeldrotar/riftwright/blob/main/src/ui/online.tsx) is an example.
+
+Nobody loses progress:
+
+- A guest's save goes into their account when they sign in. If the account already has another one there, it moves to an empty slot.
+- When two devices both moved on, the player chooses. The other version is kept, and can be restored from [the account page](public/account/index.html).
+- When someone else signs in on the same device, the saves there are put aside until their player is back.
+
+The store keeps the last 10 replaced versions of each save, and one earlier copy from each of the last 3 days it changed.
+
+### Run accounts locally
+
+```sh
+npx convex dev --local-cloud-port 3230 --local-site-port 3231   # the save store, on this computer
+npx convex env set CLERK_JWT_ISSUER_DOMAIN https://usable-bengal-4902.clerk.accounts.dev
+```
+
+On `localhost`, sign-in uses Clerk's development copy. Use any address like `name+clerk_test@example.com` with the code `424242`.
+
+### Deploy the store
+
+[Clerk](https://dashboard.clerk.com/apps/app_3NuR2ptxjwBrH4dUVbICN6luRey) handles sign-in for every game, and shares its accounts with Margin of Error. [Convex](https://dashboard.convex.dev) holds the saves, in a project of their own, with the rules in [convex/saves.js](convex/saves.js). Run `npx convex deploy` before pushing a change to them.
+
+The live store needs two settings: `CLERK_JWT_ISSUER_DOMAIN`, which is `https://clerk.stayputgames.com`, and `CLERK_WEBHOOK_SIGNING_SECRET`, from a [Clerk webhook](https://dashboard.clerk.com/~/webhooks) for `user.deleted` that points to `/clerk-events` at the store's HTTP actions address. That deletes the saves of an account that is deleted anywhere.
+
 ## Relay passes
 
 [api/ice.js](api/ice.js) lets a game's online match use Cloudflare's relay when the players' browsers can't reach each other. It's the only place that gives out passes. Cloudflare charges after 1,000 GB a month and doesn't stop by itself, so passes stop at 800 GB, counted across every game, until the next month. The count is checked about once an hour, and a pass lasts an hour. Without a pass, players connect directly or through the game's own server.

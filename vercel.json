@@ -8,7 +8,7 @@
   "rewrites": [{ "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }],
   "headers": [
     {
-      "source": "/(intro|brand)/(.*)",
+      "source": "/(intro|brand|account)/(.*)",
       "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
     }
   ]

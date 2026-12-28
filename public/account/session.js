@@ -1,0 +1,69 @@
+// Who is signed in, and asking the save store as them. Clerk only loads when someone signs in or already has.
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+const CLERK = LOCAL ? 'usable-bengal-4902.clerk.accounts.dev' : 'clerk.stayputgames.com'
+const STORE = LOCAL ? 'http://127.0.0.1:3230' : ''
+// Previews and copies elsewhere have no accounts.
+export const available = !!STORE && (LOCAL || /(^|\.)stayputgames\.com$/.test(location.hostname))
+export const ACCOUNT_PAGE = new URL('./', import.meta.url).href.replace(/\/$/, '')
+
+// Clerk leaves this cookie for every stayputgames.com address. It is above zero while someone is signed in.
+export const maySignedIn = () => /(^|; )__client_uat\w*=[1-9]/.test(document.cookie)
+
+function script(src, attributes = {}) {
+  return new Promise((resolve, reject) => {
+    const tag = document.createElement('script')
+    Object.assign(tag, { src, async: true, crossOrigin: 'anonymous', onload: resolve, onerror: () => { tag.remove(); reject(new Error('Sign-in could not load.')) } })
+    for (const [name, value] of Object.entries(attributes)) tag.setAttribute(name, value)
+    document.head.append(tag)
+  })
+}
+
+async function load() {
+  const key = `pk_${LOCAL ? 'test' : 'live'}_${btoa(`${CLERK}$`).replace(/=+$/, '')}`
+  await Promise.all([
+    script(`https://${CLERK}/npm/@clerk/ui@1/dist/ui.browser.js`),
+    script(`https://${CLERK}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, { 'data-clerk-publishable-key': key }),
+  ])
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, afterSignOutUrl: location.href })
+  return window.Clerk
+}
+let session
+export const openSession = () => session ??= load().catch(error => { session = undefined; throw error })
+
+// Calls `onUser` with the ID of whoever is signed in, or null, now and on every change.
+export async function followUser(onUser) {
+  const clerk = await openSession()
+  let user
+  const update = () => {
+    const next = clerk.user?.id ?? null
+    // Clerk leaves the user undefined while it switches from one to the other.
+    if (clerk.user === undefined || next === user) return
+    user = next
+    onUser(user)
+  }
+  clerk.addListener(update)
+  update()
+}
+
+export async function signIn() {
+  const clerk = await openSession()
+  clerk.openSignIn({ withSignUp: true, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href })
+}
+
+const QUERIES = ['pull', 'all', 'read']
+// Browsers let a small `keepalive` request finish after the page closes.
+const MAX_KEEPALIVE = 60_000
+
+export const freshPass = () => window.Clerk.session?.getToken()
+// While the page is `leaving` there is no time to wait for a fresh pass, so it uses the one at hand.
+export async function store(name, args = {}, leaving = false, known) {
+  const pass = known ?? (leaving ? window.Clerk.session?.lastActiveToken?.getRawString() : await freshPass())
+  if (!pass) throw new Error('Nobody is signed in.')
+  const body = JSON.stringify({ path: `saves:${name}`, args, format: 'json' })
+  const response = await fetch(`${STORE}/api/${QUERIES.includes(name) ? 'query' : 'mutation'}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${pass}` }, body, keepalive: leaving && body.length < MAX_KEEPALIVE,
+  })
+  const answer = await response.json()
+  if (answer.status !== 'success') throw Object.assign(new Error(answer.errorData ?? 'The save store could not answer.'), { refused: answer.errorData })
+  return answer.value
+}

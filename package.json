@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "dev": "serve public",
+    "test": "node --test --test-force-exit test/*.test.js",
+    "dev": "serve -C public",
     "render": "node intro/render.js",
     "deploy": "node nightly/deploy.js",
     "videos": "node nightly/videos.js",
@@ -13,8 +13,13 @@
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
     "axe-core": "^4.14.1",
+    "convex-test": "^0.0.76",
     "ffmpeg-static": "^5.3.0",
     "playwright": "^1.66.1",
     "serve": "^14.2.8"
+  },
+  "dependencies": {
+    "convex": "^1.52.0",
+    "standardwebhooks": "^1.4.2"
   }
 }
