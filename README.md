@@ -119,4 +119,4 @@ npm run deploy -- parallax     # only this one, by its repo's name
 npm run deploy -- --check      # says what is waiting, and publishes nothing
 ```
 
-It needs `npx vercel login` once. It publishes `main` from GitHub, not your local files, and then checks the live site. This site goes first, because the games load things from it: if it fails, the others are left alone. A commit that failed or was rolled back is only published again by name. [sites.js](nightly/sites.js) lists the sites, and a new game goes there too.
+It needs `npx vercel login` once. It publishes `main` from GitHub, not your local files. Then it checks the live site, and goes back to the version from before if a page fails. This site goes first, because the games load things from it: if it fails, the others are left alone. A commit that failed or was rolled back is only published again by name. [sites.js](nightly/sites.js) lists the sites, and a new game goes there too.
