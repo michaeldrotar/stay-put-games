@@ -1,0 +1,19 @@
+# Making a Stay Put Games game
+
+What the games' sites share. A rule that only one game needs goes in that game's AGENTS.md. Add a rule only when agents have got something wrong without it.
+
+- **Pages:** `/` is the homepage. It markets the game and links to Play. The game is at `/play`. Add other pages when people need to link to them or come back to them, such as Margin of Error's `/editor` or a leaderboard.
+- **Links:** every page links to the game's homepage, and the homepage links to https://www.stayputgames.com.
+- **Accessibility:** homepages follow [this site's rules](AGENTS.md#accessibility).
+- **Accounts:** every game can be played without one, and saves in the browser. A Stay Put Games account is optional, shared by all the games, and lets players keep their things online.
+- **Visit counts:** every site [counts visits](README.md#count-visits-and-play) without cookies. Never send anything that could identify a player.
+- **Online matches:** use the shared [relay passes](README.md#relay-passes), and work without one too. Never give a game a Cloudflare key of its own, because the relay costs money past its free amount.
+- **Publishing:** merging to `main` publishes nothing. Changes go out [overnight](README.md#publishing). Publish sooner only when asked to.
+- **Price:** everything is in beta. Copy may say that something is free now, but never promise that it will stay free.
+
+## Add a new game
+
+1. Start its AGENTS.md from [Parallax's](https://github.com/michaeldrotar/parallax/blob/main/AGENTS.md).
+2. Add its repo and Vercel project to [sites.js](nightly/sites.js), and put `"git": { "deploymentEnabled": false }` in its `vercel.json`.
+3. Make `npm run media` in its repo record its [demo video](README.md#demo-videos) and still, the same way every time.
+4. Add it to the [homepage](README.md#homepage).
