@@ -109,6 +109,14 @@ Each SVG also has a version with a chimney, such as [stay-put-games-chimney.svg]
 
 Yellow `#ffc83d`, night `#15171c`, cream `#f4efe4`.
 
-## Deploys
+## Publishing
 
-Pushing to `main` updates [www.stayputgames.com](https://www.stayputgames.com).
+Merging to `main` publishes nothing, here or in the games' repos and [michaeldrotar.com](https://github.com/michaeldrotar/michaeldrotar.com), so that a busy day stays within Vercel's 100 free deployments. A scheduled T3 Code task on Michael's PC publishes them at about 5 am Eastern every night. To publish sooner:
+
+```sh
+npm run deploy                 # every site whose main has something new
+npm run deploy -- parallax     # only this one, by its repo's name
+npm run deploy -- --check      # says what is waiting, and publishes nothing
+```
+
+It needs `npx vercel login` once. It publishes `main` from GitHub, not your local files, and then checks the live site. This site goes first, because the games load things from it: if it fails, the others are left alone. A commit that failed or was rolled back is only published again by name. [sites.js](nightly/sites.js) lists the sites, and a new game goes there too.

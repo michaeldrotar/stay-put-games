@@ -1,0 +1,31 @@
+/** Whether to publish a site. A commit that was published before and isn't live either failed or was rolled back, so only a person asking brings it back. */
+export function plan({ main, live, deployments, asked }) {
+  const commit = ({ meta } = {}) => meta?.commit ?? meta?.githubCommitSha
+  const short = main.slice(0, 7)
+  if (commit(live ?? {}) === main) return { main, deploy: false, say: `up to date at ${short}` }
+  const before = deployments.find((deployment) => commit(deployment) === main)
+  if (before && !asked) return { main, deploy: false, say: `${short} was tried before (${before.state}) and isn't live, so it needs a look` }
+  return { main, deploy: true, say: `${short} is waiting` }
+}
+
+async function look({ url, pages, relay }, get) {
+  const problems = await Promise.all(pages.map(async (page) => {
+    const { status } = await get(url + page)
+    return status === 200 ? null : `${url}${page} answers ${status}`
+  }))
+  if (relay) {
+    const response = await get(`${url}/api/ice`, { method: 'POST' })
+    const { iceServers = [] } = response.ok ? await response.json() : {}
+    if (!iceServers.some(({ username }) => username)) problems.push(`${url}/api/ice gives out no relay pass`)
+  }
+  return problems.filter(Boolean)
+}
+
+/** What is wrong with the live site, if anything. A site that was just published can take a moment, so it gets a few tries. */
+export async function liveProblems(site, get = fetch, wait = 5000) {
+  for (let tries = 5; ; tries--) {
+    const problems = await look(site, get)
+    if (!problems.length || tries === 1) return problems
+    await new Promise((resolve) => setTimeout(resolve, wait))
+  }
+}

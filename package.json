@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "dev": "serve public",
-    "render": "node intro/render.js"
+    "render": "node intro/render.js",
+    "deploy": "node nightly/deploy.js"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
