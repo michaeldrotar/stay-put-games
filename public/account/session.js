@@ -24,9 +24,13 @@ async function load() {
     script(`https://${CLERK}/npm/@clerk/ui@1/dist/ui.browser.js`),
     script(`https://${CLERK}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, { 'data-clerk-publishable-key': key }),
   ])
-  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, afterSignOutUrl: location.href })
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, afterSignOutUrl: location.href, localization })
   return window.Clerk
 }
+// Said before anyone makes an account, in every game.
+const NOTICE = 'We can see, use and show everything saved in your account.'
+const localization = { signIn: { start: { subtitle: NOTICE, subtitleCombined: NOTICE } }, signUp: { start: { subtitle: NOTICE } } }
+
 let session
 export const openSession = () => session ??= load().catch(error => { session = undefined; throw error })
 

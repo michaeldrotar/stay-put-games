@@ -1,0 +1,49 @@
+:root { --night: #15171c; --cream: #f4efe4; --beam: #ffc83d; --spring: cubic-bezier(.3, 1.6, .6, 1) }
+* { box-sizing: border-box }
+html { background: var(--beam) }
+body { margin: 0; color: var(--night); font: 18px/1.5 system-ui, sans-serif }
+:focus-visible { outline: 3px solid; outline-offset: 4px }
+header { padding: 24px 24px 0; max-width: 688px; margin: 0 auto }
+header a { display: block; width: fit-content; transition: transform .25s var(--spring) }
+header img { display: block; width: 120px; height: auto }
+header a:focus-visible { transform: rotate(-2deg) scale(1.05) }
+@media (hover: hover) { header a:hover { transform: rotate(-2deg) scale(1.05) } }
+header a:active { transform: scale(.94) }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+main { max-width: 688px; margin: 0 auto; padding: clamp(32px, 6vw, 56px) 24px clamp(64px, 9vw, 112px) }
+h1 { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1; font-weight: 900; letter-spacing: -.025em }
+h2 { margin: 40px 0 8px; font-size: 24px; line-height: 1.2; font-weight: 900 }
+p, ul { margin: 12px 0 0; text-wrap: pretty }
+ul { padding-left: 1.1em }
+li + li { margin-top: 6px }
+/* A page that says everything twice: the short version big, with the full one beside or below it. */
+.paired :is(header, main) { max-width: 1088px }
+section { margin-top: 32px; padding-top: 24px; border-top: 4px solid; scroll-margin-top: 16px }
+section h2 { margin: 0; font-size: 18px }
+section div { font-size: 16px }
+section div > :first-child { margin-top: 12px }
+main .short { max-width: 24em; font-size: clamp(22px, 3.4vw, 28px); line-height: 1.2; font-weight: 800; letter-spacing: -.01em; text-wrap: balance }
+@media (min-width: 900px) {
+  section { display: grid; grid-template: auto 1fr / 5fr 7fr; column-gap: 56px }
+  main .short { position: sticky; top: 24px; align-self: start }
+  section div { grid-area: 1 / 2 / 3; max-width: 60ch }
+  section div > :first-child { margin-top: 2px }
+}
+main a { color: inherit; font-weight: 700; text-underline-offset: 3px }
+button { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 24px; padding: 0 22px 0 16px; border: 0; border-radius: 4px; background: var(--night); color: var(--cream); font: 800 18px/1 system-ui, sans-serif; cursor: pointer; transition: transform .1s }
+button:active { transform: scale(.94) }
+button[hidden] { display: none }
+/* The eye does what pressing the button would do: it shuts or opens. */
+button svg { width: 30px; height: 30px }
+button path { transform-origin: 50% 50%; transition: transform .25s var(--spring) }
+button path + path { fill: var(--night) }
+[data-off="true"] path, button[data-off="false"]:focus-visible path { transform: scaleY(.14) }
+[data-off="true"] path + path, button[data-off="false"]:focus-visible path + path { transform: scale(0) }
+[data-off="true"]:focus-visible path, [data-off="true"]:focus-visible path + path { transform: none }
+@media (hover: hover) {
+  button[data-off="false"]:hover path { transform: scaleY(.14) }
+  button[data-off="false"]:hover path + path { transform: scale(0) }
+  [data-off="true"]:hover path, [data-off="true"]:hover path + path { transform: none }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (forced-colors: active) { header a { forced-color-adjust: none; background: var(--beam) } button { border: 1px solid } }
