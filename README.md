@@ -122,7 +122,7 @@ It needs these settings in Vercel, and gives out no passes without them:
 
 ## Email
 
-[Resend](https://resend.com) handles email for `hello@stayputgames.com` and `privacy@stayputgames.com`, and keeps a copy in its inboxes. Open it from the Resend integration in Vercel. When an email arrives, Resend calls [api/mail.js](api/mail.js), which forwards it to the owner's mailbox. The free plan covers 100 emails a day, and each forwarded one counts as two.
+[Resend](https://resend.com) handles email for `hello@stayputgames.com` and `privacy@stayputgames.com`, and keeps a copy in its inboxes. Open it from the Resend integration in Vercel. When an email arrives, Resend calls [api/mail.js](api/mail.js), which forwards it to the owner's mailbox, addressed so that a reply comes from the studio's address. That also leaves a copy in the inbox, which it moves to the trash. The free plan covers 100 emails a day, and each forwarded one counts as four.
 
 It needs these settings in Vercel, and forwards nothing without them:
 
