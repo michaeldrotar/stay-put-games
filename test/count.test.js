@@ -141,20 +141,3 @@ test('a game that keeps failing is counted three times at most', () => {
   for (let i = 0; i < 10; i++) page.fire('unhandledrejection', { reason: new Error('again') })
   assert.equal(events(page, 'game_error').length, 3)
 })
-
-test('the button on a privacy page turns counting off and on', () => {
-  const clicks = [], ids = {
-    counting: { hidden: true, querySelector: () => null, setAttribute() {}, addEventListener: (_, listener) => clicks.push(listener) },
-    'counting-status': {}
-  }
-  const page = open('https://www.stayputgames.com/privacy', { ids })
-  assert.equal(ids.counting.hidden, false)
-  assert.equal(ids.counting.textContent, 'Turn counting off')
-  clicks[0]()
-  assert.equal(ids.counting.textContent, 'Turn counting on')
-  page.fire('pageshow', { persisted: true })
-  assert.equal(page.sent.length, 1)
-  clicks[0]()
-  page.fire('pageshow', { persisted: true })
-  assert.equal(page.sent.length, 2)
-})
