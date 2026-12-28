@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Stay Put Games</title>
+<meta name="description" content="What the Stay Put Games site counts, what it never records, and how to turn counting off.">
+<link rel="canonical" href="https://www.stayputgames.com/privacy">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#ffc83d">
+<style>
+:root { --night: #15171c; --cream: #f4efe4; --beam: #ffc83d; --spring: cubic-bezier(.3, 1.6, .6, 1) }
+* { box-sizing: border-box }
+html { background: var(--beam) }
+body { margin: 0; color: var(--night); font: 18px/1.5 system-ui, sans-serif }
+:focus-visible { outline: 3px solid; outline-offset: 4px }
+header { padding: 24px 24px 0; max-width: 688px; margin: 0 auto }
+header a { display: block; width: fit-content; transition: transform .25s var(--spring) }
+header img { display: block; width: 120px; height: auto }
+header a:focus-visible { transform: rotate(-2deg) scale(1.05) }
+@media (hover: hover) { header a:hover { transform: rotate(-2deg) scale(1.05) } }
+header a:active { transform: scale(.94) }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+main { max-width: 688px; margin: 0 auto; padding: clamp(32px, 6vw, 56px) 24px clamp(64px, 9vw, 112px) }
+h1 { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1; font-weight: 900; letter-spacing: -.025em }
+h2 { margin: 40px 0 8px; font-size: 24px; line-height: 1.2; font-weight: 900 }
+p, ul { margin: 12px 0 0; text-wrap: pretty }
+ul { padding-left: 1.1em }
+li + li { margin-top: 6px }
+main a { color: inherit; font-weight: 700; text-underline-offset: 3px }
+button { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 24px; padding: 0 22px 0 16px; border: 0; border-radius: 4px; background: var(--night); color: var(--cream); font: 800 18px/1 system-ui, sans-serif; cursor: pointer; transition: transform .1s }
+button:active { transform: scale(.94) }
+button[hidden] { display: none }
+/* The eye does what pressing the button would do: it shuts or opens. */
+button svg { width: 30px; height: 30px }
+button path { transform-origin: 50% 50%; transition: transform .25s var(--spring) }
+button path + path { fill: var(--night) }
+[data-off="true"] path, button[data-off="false"]:focus-visible path { transform: scaleY(.14) }
+[data-off="true"] path + path, button[data-off="false"]:focus-visible path + path { transform: scale(0) }
+[data-off="true"]:focus-visible path, [data-off="true"]:focus-visible path + path { transform: none }
+@media (hover: hover) {
+  button[data-off="false"]:hover path { transform: scaleY(.14) }
+  button[data-off="false"]:hover path + path { transform: scale(0) }
+  [data-off="true"]:hover path, [data-off="true"]:hover path + path { transform: none }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (forced-colors: active) { header a { forced-color-adjust: none; background: var(--beam) } button { border: 1px solid } }
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/brand/stay-put-games.svg" width="1206" height="1168.5" alt=""><span class="hidden">Stay Put Games</span></a></header>
+<main>
+<h1>Privacy</h1>
+<p>This site counts visits, so I can see which games people find and where they hear about them. It doesn’t know who you are. There are no ads and no cookies, and nothing is sold.</p>
+<button type="button" id="counting" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M.5 12C6 3.500 18 3.500 23.500 12 18 20.500 6 20.500.5 12z"/><path d="M12 7.500l4.500 4L12.500 16.500 7.500 12.500z"/></svg><span></span></button>
+<p id="counting-status" role="status"></p>
+
+<h2>What is counted</h2>
+<ul>
+<li>Which page you open and when.</li>
+<li>Which website you came from, but not which page of it. If the link you followed carries a label, such as the name of a newsletter, that too.</li>
+<li>Whether you’re on a phone, a tablet or a computer, and your time zone.</li>
+</ul>
+
+<h2>What is never counted</h2>
+<ul>
+<li>Your name or email address, or what the site or a game keeps in your browser.</li>
+<li>What you type or do on the page. Nothing is recorded.</li>
+</ul>
+
+<h2>Who keeps the counts</h2>
+<p><a href="https://posthog.com/privacy">PostHog</a> keeps them, in the US. To tell how many people visit each day, it mixes your IP address and browser into a code that changes every day. The code is the same on every Stay Put Games site, so I can see how many visitors go on to play. PostHog doesn’t keep the IP address.</p>
+
+<h2>What stays in this browser</h2>
+<p>Whether you’ve seen the opening, and whether you turned off counting.</p>
+
+<h2>Turning it off</h2>
+<p>Use the button at the top of this page. It works for this site in this browser, and each game’s privacy page covers that game. If your browser sends Do Not Track or Global Privacy Control, counting is already off.</p>
+
+<h2>Questions</h2>
+<p>Ask on <a href="https://github.com/michaeldrotar/stay-put-games/issues">GitHub</a>. Questions there are public.</p>
+<p>Updated December 27, 2026</p>
+</main>
+<script async src="/count.js"></script>
+</body>
+</html>

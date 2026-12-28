@@ -57,6 +57,27 @@ A game's name links to its home page and Play goes straight into the game. A gam
 
 [AGENTS.md](AGENTS.md) has the rules for accessibility and feel.
 
+## Count visits and play
+
+[count.js](public/count.js) counts for every Stay Put Games site without cookies, and sends the counts to one [PostHog](https://us.posthog.com) project. Margin of Error and Bellamy have their own analytics, which send to the same project.
+
+To add a site at `*.stayputgames.com`:
+
+1. Put `<script async src="https://www.stayputgames.com/count.js"></script>` on its homepage, `/play` and `/privacy`. If it can't load, nothing is counted and the site works as usual.
+2. Pass `/ingest` on to PostHog with this rewrite in its `vercel.json`: `{ "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }`.
+3. Link `/privacy` from its homepage. In that page, `<button id="counting" hidden></button>` turns counting off and on, and `<p id="counting-status" role="status"></p>` says which it is.
+
+| Event | When | Tells you |
+| --- | --- | --- |
+| `$pageview` | A page opens | `$host` is the site, `$pathname` the page and `$referring_domain` where the visitor came from. A visit to `/play` means they went on to play. |
+| `game_left` | Someone leaves `/play` or switches away from it | `seconds` they played since the last one, without pauses longer than 30 seconds |
+
+A visitor has the same code on every site for one day, so PostHog can follow the way from this homepage into a game.
+
+Only `*.stayputgames.com` counts, so local copies, previews and tests send nothing. Neither do addresses with `?dev`, robots, browsers that send Do Not Track or Global Privacy Control, and people who turned counting off. Never send anything that could identify a player, and list everything that is sent on the privacy pages.
+
+PostHog needs **Cookieless tracking** turned on in the project's Web analytics settings, or it drops the counts. A $0 billing limit there stops a busy month from costing anything.
+
 ## Workbench
 
 `/workbench` steps through the intro frame by frame and compares versions of the intro, the game previews and the logo. It isn't linked or indexed.
