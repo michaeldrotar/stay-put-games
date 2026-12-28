@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account · Stay Put Games</title>
+<meta name="description" content="One sign-in for every Stay Put Games game. See, restore, download or delete your saves.">
+<link rel="canonical" href="https://www.stayputgames.com/account">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#ffc83d">
+<style>
+:root { --night: #15171c; --cream: #f4efe4; --beam: #ffc83d; --spring: cubic-bezier(.3, 1.6, .6, 1) }
+* { box-sizing: border-box }
+html { background: var(--beam) }
+body { margin: 0; color: var(--night); font: 18px/1.5 system-ui, sans-serif }
+:focus-visible { outline: 3px solid; outline-offset: 4px }
+[hidden] { display: none !important }
+body > header { padding: 24px 24px 0; max-width: 688px; margin: 0 auto }
+body > header a { display: block; width: fit-content; transition: transform .25s var(--spring) }
+body > header img { display: block; width: 120px; height: auto }
+body > header a:focus-visible { transform: rotate(-2deg) scale(1.05) }
+@media (hover: hover) { body > header a:hover { transform: rotate(-2deg) scale(1.05) } }
+body > header a:active { transform: scale(.94) }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+main { max-width: 688px; margin: 0 auto; padding: clamp(32px, 6vw, 56px) 24px clamp(64px, 9vw, 112px) }
+h1 { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1; font-weight: 900; letter-spacing: -.025em }
+h2 { margin: 48px 0 8px; font-size: 24px; line-height: 1.2; font-weight: 900 }
+h3 { margin: 28px 0 0; font-size: 18px; font-weight: 800 }
+p { margin: 12px 0 0; text-wrap: pretty; overflow-wrap: anywhere }
+main p a, summary { font-weight: 700; text-underline-offset: 3px }
+main a { color: inherit }
+button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 4px; background: var(--night); color: var(--cream); font: 800 16px/1.1 system-ui, sans-serif; cursor: pointer; transition: transform .1s }
+button:active { transform: scale(.94) }
+button.quiet { background: none; color: inherit; box-shadow: inset 0 0 0 2px }
+button[disabled] { opacity: .5; cursor: default }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px }
+ul { margin: 0; padding: 0; list-style: none }
+li { padding: 14px 0; border-top: 2px solid }
+li p { margin: 0 }
+li .row { margin-top: 10px }
+summary { display: flex; align-items: center; width: fit-content; min-height: 44px; cursor: pointer; text-decoration: underline }
+dialog { width: min(480px, calc(100% - 32px)); padding: 24px; border: 0; border-radius: 4px; background: var(--cream); color: var(--night) }
+dialog::backdrop { background: var(--night); opacity: .6 }
+dialog h2 { margin: 0 }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (forced-colors: active) { body > header a { forced-color-adjust: none; background: var(--beam) } button { border: 1px solid } }
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/brand/stay-put-games.svg" width="1206" height="1168.5" alt=""><span class="hidden">Stay Put Games</span></a></header>
+<main>
+<h1>Your account</h1>
+<p id="status" role="status">Loading…</p>
+
+<section id="guest" hidden>
+<p>One sign-in for every Stay Put Games game. It’s optional: you can play without one, and your progress stays in your browser.</p>
+<div class="row"><button type="button" id="sign-in">Sign in or make an account</button></div>
+</section>
+
+<section id="player" hidden>
+<p id="who"></p>
+<div class="row"><button type="button" id="sign-out">Sign out</button><button type="button" class="quiet" id="profile">Change sign-in details</button></div>
+<h2>Saves</h2>
+<div id="saves"></div>
+<h2>Margin of Error</h2>
+<p>Your maps, lists and replays are in <a href="https://marginoferror.stayputgames.com/editor">Margin of Error</a>, with the same sign-in.</p>
+<h2>Delete your account</h2>
+<p>This deletes your sign-in and everything your games keep online for you, in every game. Maps you published in Margin of Error stay playable, without your name, and pages you shared stay with the people you shared them with. What’s saved in your browsers stays there.</p>
+<div class="row"><button type="button" id="delete">Delete account</button></div>
+</section>
+<p><a href="/privacy#account">What an account keeps</a></p>
+</main>
+<dialog aria-labelledby="question"><h2 id="question"></h2><p id="detail"></p><div class="row"><button type="button" id="no" autofocus>Keep it</button><button type="button" class="quiet" id="yes"></button></div></dialog>
+<script type="module" src="/account/page.js"></script>
+</body>
+</html>

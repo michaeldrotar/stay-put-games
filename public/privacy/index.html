@@ -53,7 +53,7 @@ button path + path { fill: var(--night) }
 <header><a href="/"><img src="/brand/stay-put-games.svg" width="1206" height="1168.5" alt=""><span class="hidden">Stay Put Games</span></a></header>
 <main>
 <h1>Privacy</h1>
-<p>This site counts visits, so I can see which games people find and where they hear about them. It doesn’t know who you are. There are no ads and no cookies, and nothing is sold.</p>
+<p>This site counts visits, so I can see which games people find and where they hear about them. Those counts don’t know who you are. There are no ads, and nothing is sold. Only signing in uses cookies.</p>
 <button type="button" id="counting" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M.5 12C6 3.500 18 3.500 23.500 12 18 20.500 6 20.500.5 12z"/><path d="M12 7.500l4.500 4L12.500 16.500 7.500 12.500z"/></svg><span></span></button>
 <p id="counting-status" role="status"></p>
 
@@ -70,11 +70,20 @@ button path + path { fill: var(--night) }
 <li>What you type or do on the page. Nothing is recorded.</li>
 </ul>
 
+<h2 id="account">If you make an account</h2>
+<p>You don’t need one to play. If you make one, it works in every game that offers it.</p>
+<ul>
+<li><a href="https://clerk.com/legal/privacy">Clerk</a> keeps your email address, and your name and picture if you sign in with Google. It uses cookies to keep you signed in.</li>
+<li><a href="https://www.convex.dev/legal/privacy">Convex</a> keeps your saves, and earlier copies of them, so you can go back to one.</li>
+<li>To fix problems, I can see what is stored. Other players can’t see your saves.</li>
+</ul>
+<p>On <a href="/account">your account page</a> you can download or delete each save, or delete the whole account. Deleting the account deletes everything these games keep for it online. Maps you published in Margin of Error stay playable, without your name, and pages you shared stay with the people you shared them with.</p>
+
 <h2>Who keeps the counts</h2>
 <p><a href="https://posthog.com/privacy">PostHog</a> keeps them, in the US. To tell how many people visit each day, it mixes your IP address and browser into a code that changes every day. The code is the same on every Stay Put Games site, so I can see how many visitors go on to play. PostHog doesn’t keep the IP address.</p>
 
 <h2>What stays in this browser</h2>
-<p>Whether you’ve seen the opening, and whether you turned off counting.</p>
+<p>Whether you’ve seen the opening, whether you turned off counting, and, if you have an account, that you’re signed in.</p>
 
 <h2>Turning it off</h2>
 <p>Use the button at the top of this page. It works for this site in this browser, and each game’s privacy page covers that game. If your browser sends Do Not Track or Global Privacy Control, counting is already off.</p>

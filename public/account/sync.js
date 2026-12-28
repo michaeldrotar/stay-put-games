@@ -1,0 +1,147 @@
+// Keeps a game's saves on this device and in the player's account the same. account.js decides when, and README.md says what `game` holds.
+// The device always saves first. Nothing here replaces a save unless the account holds that exact save, or its player chose to.
+import { GAMES } from './games.js'
+
+const KEY = 'stay-put-account'
+
+// A short fingerprint, to tell if a save changed since it was last sent.
+export function print(text) {
+  if (text === null) return ''
+  let a = 0xdeadbeef, b = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    a = Math.imul(a ^ code, 2654435761)
+    b = Math.imul(b ^ code, 1597334677)
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return `${text.length}-${(4294967296 * (2097151 & b) + (a >>> 0)).toString(36)}`
+}
+
+// `store(name, details, leaving)` asks the save store as whoever is signed in.
+export function createSync(game, store, box = localStorage) {
+  const { slots } = GAMES[game.id]
+  // Two saves with the same mark hold the same progress.
+  const mark = data => print(data && game.progress ? game.progress(data) : data)
+  // `user` is whose saves these are. `saves` has what the account held of each when they last matched.
+  // `aside` holds the saves of other people who signed in here, until they are back.
+  const load = () => {
+    let state
+    try { state = JSON.parse(box.getItem(KEY)) } catch { /* Damaged, so everything is compared again. */ }
+    return { user: null, saves: {}, aside: {}, ...state }
+  }
+  const change = update => {
+    const state = load()
+    update(state)
+    box.setItem(KEY, JSON.stringify(state))
+  }
+  // An answer can arrive late, when someone else has signed in or a newer one is already here. It doesn't count then.
+  const remember = (slot, revision, data, user = load().user) => change(state => {
+    if (state.user === user && !(state.saves[slot]?.revision > revision)) state.saves[slot] = { revision, mark: mark(data) }
+  })
+  const forget = slot => change(state => { delete state.saves[slot] })
+  const isSent = (slot, data = game.read(slot), base = load().saves[slot]) => data === undefined || (base ? base.mark === mark(data) : data === null)
+
+  // Sends what is on this device. Gives what the account holds instead, if that is newer than revision `base`.
+  async function send(slot, base, { chosen, leaving } = {}) {
+    const { user } = load(), data = game.read(slot), at = { game: game.id, slot, base }
+    const { newer, revision } = data === null
+      ? await store('erase', at, leaving)
+      : await store('push', { ...at, data, version: game.version, note: game.describe(data).slice(0, 80), ...(chosen && { chosen }) }, leaving)
+    if (newer) return newer
+    remember(slot, revision, data, user)
+  }
+
+  function take(slot, { data = null, revision }) {
+    if (!game.write(slot, data)) return false
+    // The game may store it a little differently.
+    remember(slot, revision, game.read(slot))
+    return true
+  }
+
+  // Brings one save together with its `row` in the account. Gives the row again if that changed in the meantime, or why it has to wait.
+  async function settle(slot, row, rows) {
+    const here = game.read(slot), base = load().saves[slot], sent = isSent(slot, here, base)
+    if (here === undefined) return 'unreadable'
+    if (!row) {
+      forget(slot)
+      return here === null ? undefined : send(slot, 0)
+    }
+    if (row.revision === base?.revision) return sent ? undefined : send(slot, row.revision)
+    if (here === null ? row.gone : !row.gone && mark(here) === mark(row.data)) return void remember(slot, row.revision, here)
+    // Someone who carried on playing after the save was deleted elsewhere keeps their progress.
+    if (row.gone && !sent) return send(slot, row.revision)
+    if (row.version > game.version) return 'outdated'
+    if (!game.idle()) return 'waiting'
+    if (sent || here === null) return take(slot, row) ? undefined : 'unreadable'
+
+    // Both have progress. If this device's save was never in the account, both can stay when there is room.
+    const free = !base && slots.find(other => other !== slot && game.read(other) === null && (rows[other]?.gone ?? true))
+    if (free) {
+      if (!game.write(free, here)) return 'unreadable'
+      if (!take(slot, row)) { game.write(free, null); return 'unreadable' }
+      const newer = await send(free, rows[free]?.revision ?? 0)
+      rows[free] = newer ?? { slot: free, ...load().saves[free] }
+      return
+    }
+    const choice = await game.choose({ slot, here, online: row.data, savedAt: row.savedAt })
+    if (choice === 'here') return send(slot, row.revision, { chosen: true })
+    if (choice !== 'online') return 'waiting'
+    const latest = game.read(slot)
+    if (latest !== null) await store('setAside', { game: game.id, slot, data: latest, version: game.version, note: game.describe(latest).slice(0, 80) })
+    if (game.read(slot) !== latest) return row
+    return take(slot, row) ? undefined : 'unreadable'
+  }
+
+  // Saves that belong to someone else are put aside for them. A new account can start with a copy of them.
+  async function settleOwner(user) {
+    const { user: before, aside } = load()
+    if (before === user) return true
+    if (before) {
+      if (!game.idle() || slots.some(slot => game.read(slot) === undefined)) return false
+      const data = Object.fromEntries(slots.map(slot => [slot, game.read(slot)]).filter(([, save]) => save !== null)), own = aside[user]
+      const bring = !own && Object.keys(data).length > 0 && await game.adopt(Object.values(data))
+      change(state => {
+        state.aside[before] = { saves: state.saves, data }
+        delete state.aside[user]
+        state.saves = own?.saves ?? {}
+        state.user = user
+      })
+      if (!bring) for (const slot of slots) game.write(slot, own?.data[slot] ?? null)
+    } else change(state => { state.user = user })
+    return true
+  }
+
+  return {
+    // Whether the saves on this device were last sent by `user`.
+    owner: () => load().user,
+
+    // Compares everything. Gives 'saved', or why something has to wait.
+    async check(user) {
+      if (!await settleOwner(user)) return 'waiting'
+      const { saves } = load(), have = Object.fromEntries(Object.entries(saves).map(([slot, { revision }]) => [slot, revision]))
+      const rows = Object.fromEntries((await store('pull', { game: game.id, have })).map(row => [row.slot, row]))
+      let status = 'saved'
+      for (const slot of slots) {
+        let result = rows[slot]
+        // Another device can save at the same moment, so this looks again a few times.
+        for (let tries = 0; tries < 4; tries++) {
+          result = await settle(slot, result, rows)
+          if (typeof result !== 'object') break
+        }
+        if (result) status = typeof result === 'string' ? result : 'waiting'
+      }
+      return status
+    },
+
+    // Sends what changed, without asking for anything else. Gives false when `check` has to sort something out.
+    async sendChanges(user, leaving) {
+      if (load().user !== user) return false
+      const { saves } = load(), changed = slots.filter(slot => !isSent(slot))
+      const sent = await Promise.allSettled(changed.map(slot => send(slot, saves[slot]?.revision ?? 0, { leaving })))
+      const failed = sent.find(({ status }) => status === 'rejected')
+      if (failed) throw failed.reason
+      return !sent.some(({ value }) => value)
+    },
+  }
+}
