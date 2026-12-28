@@ -5,7 +5,7 @@ The studio homepage, the logo, and the intro that every game can share.
 ```sh
 npm install
 npm run dev      # the homepage, at http://localhost:3000
-npm test
+npm test         # needs `npx playwright install chromium` once
 npm run render   # redraws the intro videos and the homepage's pictures and sound, in about two minutes
 ```
 
@@ -31,6 +31,24 @@ It covers the page, plays for 8 seconds, ends on white (`#fffaf0`) and fades awa
 | [stay-put-games.mp4](public/intro/stay-put-games.mp4) | 1920 × 1080 | Trailers and video sites |
 | [stay-put-games-wide.mp4](public/intro/stay-put-games-wide.mp4) | 2340 × 1080 | `intro.js`, on landscape screens |
 | [stay-put-games-tall.mp4](public/intro/stay-put-games-tall.mp4) | 1080 × 2340 | `intro.js`, on portrait screens |
+
+## Add the strip to a game
+
+[header.css](public/header/header.css) draws the thin strip that stays at the top of every game's site and links to this one. It's the same on every site, and a change to it reaches them all when this site is published.
+
+1. Load it in the `<head>` of the homepage and other ordinary pages, after the game's own styles:
+
+   ```html
+   <link rel="stylesheet" href="https://www.stayputgames.com/header/header.css">
+   ```
+
+2. Start the `<body>` with the strip:
+
+   ```html
+   <stay-put-header role="navigation" aria-label="Stay Put Games"><a href="https://www.stayputgames.com/">Stay Put Games</a></stay-put-header>
+   ```
+
+It is 32 pixels high, so take that off anything as tall as the window, and add it to the `top` of anything else that sticks. Leave it off `/play` and other pages where the game is on, and off kids' games.
 
 ## Change the intro
 
