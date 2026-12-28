@@ -55,7 +55,7 @@ Each game keeps its own silent clip and still, both 960 × 540, in its repo's `p
 
 A game's name links to its home page and Play goes straight into the game. A game can have one quieter button for its other main feature, such as Margin of Error's level editor.
 
-[AGENTS.md](AGENTS.md) has the rules for accessibility and feel.
+[AGENTS.md](AGENTS.md) has the rules for every game's site, new games, feel and accessibility.
 
 ## Workbench
 
