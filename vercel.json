@@ -4,6 +4,7 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": "public",
+  "rewrites": [{ "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }],
   "headers": [
     {
       "source": "/(intro|brand)/(.*)",

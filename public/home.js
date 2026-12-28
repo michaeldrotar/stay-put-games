@@ -5,7 +5,7 @@ import { drawHome } from '/intro/scene.js'
 const $ = id => document.getElementById(id)
 const root = document.documentElement
 const house = document.querySelector('.house')
-const light = $('light'), games = $('games'), controls = $('controls'), soundButton = $('sound'), replay = $('replay'), skip = $('skip')
+const light = $('light'), games = $('games'), footer = $('footer'), controls = $('controls'), soundButton = $('sound'), replay = $('replay'), skip = $('skip')
 const REWIND = 0.9, LEAVE = 0.5 // seconds
 
 // Sound
@@ -140,13 +140,13 @@ function play({ rewind = false } = {}) {
     root.classList.remove('opening')
     light.style.clipPath = games.style.clipPath = ''
     canvas.animate({ opacity: [1, 0] }, 200).onfinish = () => canvas.remove()
-    games.inert = false
+    games.inert = footer.inert = false
     history.scrollRestoration = 'auto'
     show(false)
     choose()
   }
 
-  games.inert = true
+  games.inert = footer.inert = true
   history.scrollRestoration = 'manual' // a reload starts at the house
   if (rewind) replay.classList.add('busy')
   else show(true)

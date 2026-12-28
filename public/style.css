@@ -92,6 +92,10 @@ li:nth-child(even) .clip { clip-path: polygon(1% 0, 100% 2.5%, 99% 100%, 0 97.5%
 .on .clip { transform: scale(1.02) rotate(-.6deg) }
 .on:nth-child(even) .clip { transform: scale(1.02) rotate(.6deg) }
 
+footer { margin-top: auto; padding: 0 24px 24px; text-align: center }
+footer a { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 12px; color: inherit; font-weight: 700; text-underline-offset: 3px; transition: transform .1s }
+footer a:active { transform: scale(.94) }
+
 /* The opening. home.js draws the house on a canvas over the page and lets the light out. */
 .dark h1, .opening h1 { opacity: 0 }
 .dark .light, .dark ul { visibility: hidden }
@@ -99,7 +103,7 @@ li:nth-child(even) .clip { clip-path: polygon(1% 0, 100% 2.5%, 99% 100%, 0 97.5%
 
 @media (max-width: 900px) { :root { --above: 76px } } /* keep the roof clear of the controls */
 @media (max-width: 720px) { li, li:nth-child(even) { grid-template-columns: 1fr; gap: 20px } li:nth-child(even) .clip { order: 0 } }
-@media (prefers-reduced-motion: reduce) { .clip, .links a, .controls * { transition: none !important; animation: none !important; transform: none !important } }
+@media (prefers-reduced-motion: reduce) { .clip, .links a, footer a, .controls * { transition: none !important; animation: none !important; transform: none !important } }
 /* High-contrast themes replace the yellow, so GAMES turns light to stay readable. */
 @media (forced-colors: active) {
   h1 { forced-color-adjust: none; background: var(--night) }
