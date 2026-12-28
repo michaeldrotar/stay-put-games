@@ -25,7 +25,7 @@ main { width: 100%; max-width: 380px }
 h1 { margin: 28px 0 0; font-size: 32px; line-height: 1.1; font-weight: 900; letter-spacing: -.02em; text-wrap: balance }
 p { margin: 10px 0 0; text-wrap: balance }
 /* Keeps its place while the form loads. */
-#form { display: grid; align-items: start; min-height: 296px; margin-top: 24px }
+#form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; overflow-wrap: anywhere; min-height: 296px; margin-top: 24px }
 /* The page has its own heading. */
 :is(.cl-signIn-start, .cl-signUp-start) .cl-header { display: none }
 .note { font-size: 14px }
