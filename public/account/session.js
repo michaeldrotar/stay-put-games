@@ -1,14 +1,15 @@
 // Who is signed in, and asking the save store as them. Clerk only loads when someone signs in or already has.
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
 const CLERK = LOCAL ? 'usable-bengal-4902.clerk.accounts.dev' : 'clerk.stayputgames.com'
-const STORE = LOCAL ? 'http://127.0.0.1:3230' : ''
+const STORE = LOCAL ? 'http://127.0.0.1:3230' : 'https://disciplined-loris-630.convex.cloud'
 // Previews and copies elsewhere have no accounts.
 export const available = !!STORE && (LOCAL || /(^|\.)stayputgames\.com$/.test(location.hostname))
 export const ACCOUNT_PAGE = new URL('./', import.meta.url).href.replace(/\/$/, '')
 
 // People only get sent back to our own sites.
 const OURS = LOCAL ? [/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/] : [/^https:\/\/([a-z]+\.)?stayputgames\.com$/]
-export const signInPage = back => `${new URL('../sign-in', import.meta.url).href}?back=${encodeURIComponent(back)}`
+const SIGN_IN = new URL('../sign-in', import.meta.url).href
+export const signInPage = back => `${SIGN_IN}?back=${encodeURIComponent(back)}`
 export function wayBack() {
   try {
     const back = new URL(new URLSearchParams(location.search).get('back'))
@@ -34,11 +35,17 @@ async function load() {
     script(`https://${CLERK}/npm/@clerk/ui@1/dist/ui.browser.js`),
     script(`https://${CLERK}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, { 'data-clerk-publishable-key': key }),
   ])
-  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, afterSignOutUrl: location.href, allowedRedirectOrigins: OURS, localization })
+  // On the sign-in page itself, its address already says where to go back to.
+  const signInUrl = location.href.startsWith(SIGN_IN) ? location.href.split('#')[0] : signInPage(location.href)
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, signInUrl, afterSignOutUrl: location.href, allowedRedirectOrigins: OURS, localization })
   return window.Clerk
 }
 const code = { title: 'Check your email', subtitle: 'Enter the code we sent to' }
-const localization = { signIn: { emailCode: code }, signUp: { emailCode: code } }
+const agree = {
+  continue: { title: 'One last thing', subtitle: 'Read what you agree to, then you’re in.' },
+  checkbox: { label__termsOfServiceAndPrivacyPolicy: 'I agree to the {{ termsOfServiceLink || link("terms of use") }} and the {{ privacyPolicyLink || link("privacy page") }}' },
+}
+const localization = { signIn: { emailCode: code }, signUp: { emailCode: code, legalConsent: agree } }
 
 let session
 export const openSession = () => session ??= load().catch(error => { session = undefined; throw error })
