@@ -179,8 +179,8 @@ addEventListener('keydown', event => {
 })
 
 for (const [title, look] of [['Framed, in color (in use)', 'framed'], ['Framed, tinted', 'framed tinted'], ['Seamless, tinted', 'tinted']]) {
-  const clip = name => `<div class="clip ${look}"><div class="window"><video src="https://${name}.stayputgames.com/media/demo.mp4" poster="https://${name}.stayputgames.com/media/demo.jpg" width="960" height="540" muted loop playsinline aria-hidden="true"></video></div></div>`
-  $('previews').insertAdjacentHTML('beforeend', `<section><h3>${title}</h3>${clip('marginoferror')}${clip('bellamy')}</section>`)
+  const clip = name => `<div class="clip ${look}"><div class="window"><video src="https://media.stayputgames.workers.dev/${name}/demo.mp4" poster="https://media.stayputgames.workers.dev/${name}/demo.jpg" width="960" height="540" muted loop playsinline aria-hidden="true"></video></div></div>`
+  $('previews').insertAdjacentHTML('beforeend', `<section><h3>${title}</h3>${clip('margin-of-error')}${clip('bellamys-big-adventure')}</section>`)
 }
 
 const videos = document.querySelectorAll('#previews video')

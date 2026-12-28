@@ -6,7 +6,9 @@
     "test": "node --test test/*.test.js",
     "dev": "serve public",
     "render": "node intro/render.js",
-    "deploy": "node nightly/deploy.js"
+    "deploy": "node nightly/deploy.js",
+    "videos": "node nightly/videos.js",
+    "usage": "node nightly/usage.js"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",

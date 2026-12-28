@@ -24,7 +24,7 @@ Before a new game is added to the homepage:
 - Its repo and its Vercel project are in [sites.js](nightly/sites.js), and its `vercel.json` has `"git": { "deploymentEnabled": false }`.
 - Its site has a homepage at `/`, the game at `/play`, and the links between them and this site.
 - It can be played without an account, saves in the browser and counts visits.
-- It serves its clip and still at `/media/demo.mp4` and `/media/demo.jpg`, as the [README](README.md#homepage) describes.
+- `npm run media` in its repo records its demo video and still, the same way every time, and they are on the [homepage](README.md#demo-videos).
 
 # Feel
 

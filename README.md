@@ -51,7 +51,7 @@ While it plays, there are Mute and Skip buttons. Pressing Escape or scrolling do
 
 Add `?intro` to the address to see it as a first-time visitor.
 
-Each game keeps its own silent clip and still, both 960 × 540, in its repo's `public/media` as `demo.mp4` and `demo.jpg`. The homepage plays them from the game's site, so a new demo there shows up here too. Update the clip's hidden description in [public/index.html](public/index.html) when that happens. The clip plays while someone points at the game, focuses one of the game's links, or scrolls it to the middle of a touch screen. It starts from the moment the still shows, set by `#t=` in its address when that isn't the first frame.
+Each game has a silent [demo video](#demo-videos) and a still. Describe the video in hidden text in [public/index.html](public/index.html). The video plays while someone points at the game, focuses one of the game's links, or scrolls it to the middle of a touch screen. It starts from the moment the still shows, set by `#t=` in its address when that isn't the first frame.
 
 A game's name links to its home page and Play goes straight into the game. A game can have one quieter button for its other main feature, such as Margin of Error's level editor.
 
@@ -109,9 +109,27 @@ Each SVG also has a version with a chimney, such as [stay-put-games-chimney.svg]
 
 Yellow `#ffc83d`, night `#15171c`, cream `#f4efe4`.
 
+## Demo videos
+
+Each game's repo has the script that records its demo video, `npm run media`. The videos and stills, both 960 × 540, are stored on Cloudflare and served by a [small Worker](media/worker.js) at `https://media.stayputgames.workers.dev/<repo name>/demo.mp4` and `demo.jpg`.
+
+```sh
+npm run videos                     # records every game whose main has something new
+npm run videos -- parallax         # records this one now
+npm run videos -- keep parallax    # puts the new video on the homepage
+npm run videos -- skip parallax    # leaves the old one there until the game changes again
+npm run usage                      # what Cloudflare has counted against its free amounts
+```
+
+A game is recorded only when its code has changed. If the new video looks the same as the one on the homepage, nothing is replaced. If it looks different, the command makes a picture of both to compare, and waits for `keep` or `skip`.
+
+Everything stays within Cloudflare's free amounts. The Worker stops for the day after 100,000 requests, and `keep` refuses once 5 of the free 10 GB are used. `npm run usage` marks anything past half with LOOK.
+
+These commands need Node 22, Chrome, and `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in `.env`. To publish a change to the Worker, set both in your shell and run `npx wrangler deploy` in [media](media).
+
 ## Publishing
 
-Merging to `main` publishes nothing, here or in the games' repos and [michaeldrotar.com](https://github.com/michaeldrotar/michaeldrotar.com), so that a busy day stays within Vercel's 100 free deployments. A scheduled T3 Code task on Michael's PC publishes them at about 5 am Eastern every night. To publish sooner:
+Merging to `main` publishes nothing, here or in the games' repos and [michaeldrotar.com](https://github.com/michaeldrotar/michaeldrotar.com), so that a busy day stays within Vercel's 100 free deployments. A scheduled T3 Code task on Michael's PC publishes them at about 5 am Eastern every night, after it checks the [demo videos](#demo-videos). To publish sooner:
 
 ```sh
 npm run deploy                 # every site whose main has something new
