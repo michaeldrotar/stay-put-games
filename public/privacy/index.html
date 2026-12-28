@@ -4,93 +4,169 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy · Stay Put Games</title>
-<meta name="description" content="What the Stay Put Games site counts, what it never records, and how to turn counting off.">
+<meta name="description" content="What the Stay Put Games site counts, what an account keeps, what other players can see, and how to delete it.">
 <link rel="canonical" href="https://www.stayputgames.com/privacy">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#ffc83d">
-<style>
-:root { --night: #15171c; --cream: #f4efe4; --beam: #ffc83d; --spring: cubic-bezier(.3, 1.6, .6, 1) }
-* { box-sizing: border-box }
-html { background: var(--beam) }
-body { margin: 0; color: var(--night); font: 18px/1.5 system-ui, sans-serif }
-:focus-visible { outline: 3px solid; outline-offset: 4px }
-header { padding: 24px 24px 0; max-width: 688px; margin: 0 auto }
-header a { display: block; width: fit-content; transition: transform .25s var(--spring) }
-header img { display: block; width: 120px; height: auto }
-header a:focus-visible { transform: rotate(-2deg) scale(1.05) }
-@media (hover: hover) { header a:hover { transform: rotate(-2deg) scale(1.05) } }
-header a:active { transform: scale(.94) }
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-main { max-width: 688px; margin: 0 auto; padding: clamp(32px, 6vw, 56px) 24px clamp(64px, 9vw, 112px) }
-h1 { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1; font-weight: 900; letter-spacing: -.025em }
-h2 { margin: 40px 0 8px; font-size: 24px; line-height: 1.2; font-weight: 900 }
-p, ul { margin: 12px 0 0; text-wrap: pretty }
-ul { padding-left: 1.1em }
-li + li { margin-top: 6px }
-main a { color: inherit; font-weight: 700; text-underline-offset: 3px }
-button { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 24px; padding: 0 22px 0 16px; border: 0; border-radius: 4px; background: var(--night); color: var(--cream); font: 800 18px/1 system-ui, sans-serif; cursor: pointer; transition: transform .1s }
-button:active { transform: scale(.94) }
-button[hidden] { display: none }
-/* The eye does what pressing the button would do: it shuts or opens. */
-button svg { width: 30px; height: 30px }
-button path { transform-origin: 50% 50%; transition: transform .25s var(--spring) }
-button path + path { fill: var(--night) }
-[data-off="true"] path, button[data-off="false"]:focus-visible path { transform: scaleY(.14) }
-[data-off="true"] path + path, button[data-off="false"]:focus-visible path + path { transform: scale(0) }
-[data-off="true"]:focus-visible path, [data-off="true"]:focus-visible path + path { transform: none }
-@media (hover: hover) {
-  button[data-off="false"]:hover path { transform: scaleY(.14) }
-  button[data-off="false"]:hover path + path { transform: scale(0) }
-  [data-off="true"]:hover path, [data-off="true"]:hover path + path { transform: none }
-}
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
-@media (forced-colors: active) { header a { forced-color-adjust: none; background: var(--beam) } button { border: 1px solid } }
-</style>
+<link rel="stylesheet" href="/text.css">
 </head>
-<body>
+<body class="paired">
 <header><a href="/"><img src="/brand/stay-put-games.svg" width="1206" height="1168.5" alt=""><span class="hidden">Stay Put Games</span></a></header>
 <main>
 <h1>Privacy</h1>
-<p>This site counts visits, so I can see which games people find and where they hear about them. Those counts don’t know who you are. There are no ads, and nothing is sold. Only signing in uses cookies.</p>
+<p>Each part starts with the short version in big letters, with the details beside or below it.</p>
+<p>Updated December 28, 2026</p>
 <button type="button" id="counting" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M.5 12C6 3.500 18 3.500 23.500 12 18 20.500 6 20.500.5 12z"/><path d="M12 7.500l4.500 4L12.500 16.500 7.500 12.500z"/></svg><span></span></button>
 <p id="counting-status" role="status"></p>
 
-<h2>What is counted</h2>
+<section id="covers">
+<h2>What this covers</h2>
+<p class="short">This site and your account. Each game has a page of its own.</p>
+<div>
+<p>Stay Put Games is run by Michael Drotar (“we”, “us”), who is responsible for what’s described here. This page covers www.stayputgames.com and Stay Put Games accounts. Each game also has its own privacy page, for what that game counts and keeps.</p>
+<p>Games for kids, such as <a href="https://bellamy.stayputgames.com/privacy.html">Bellamy’s Big Adventure</a>, have no accounts at all.</p>
+</div>
+</section>
+
+<section id="counted">
+<h2>What we count</h2>
+<p class="short">We count visits, without knowing who you are.</p>
+<div>
+<p>Counting visits shows us which games people find and where they hear about them. We count:</p>
 <ul>
 <li>Which page you open and when.</li>
 <li>Which website you came from, but not which page of it. If the link you followed carries a label, such as the name of a newsletter, that too.</li>
 <li>Whether you’re on a phone, a tablet or a computer, and your time zone.</li>
 </ul>
+<p>The counts never include your name or email address, what you type or do on the page, or what the site or a game keeps in your browser.</p>
+<p><a href="https://posthog.com/privacy">PostHog</a> keeps the counts, in the US. To tell how many people visit each day, it mixes your IP address and browser into a code that changes every day. The code is the same on every Stay Put Games site, so we can see how many visitors go on to play. PostHog doesn’t keep the IP address.</p>
+<p>We keep each count for a year, and then it’s deleted. We may keep totals for longer, such as how many people played in a month.</p>
+</div>
+</section>
 
-<h2>What is never counted</h2>
-<ul>
-<li>Your name or email address, or what the site or a game keeps in your browser.</li>
-<li>What you type or do on the page. Nothing is recorded.</li>
-</ul>
+<section id="off">
+<h2>Turning counting off</h2>
+<p class="short">Use the button at the top of this page.</p>
+<div>
+<p>The button works for this site in this browser, and each game’s privacy page covers that game. If your browser sends Do Not Track or Global Privacy Control, counting is already off.</p>
+</div>
+</section>
 
-<h2 id="account">If you make an account</h2>
-<p>You don’t need one to play. If you make one, it works in every game that offers it.</p>
+<section id="account">
+<h2>If you make an account</h2>
+<p class="short">You don’t need one to play. If you make one, we keep your email address and what you save, and we can see, use and show everything you save.</p>
+<div>
 <ul>
 <li><a href="https://clerk.com/legal/privacy">Clerk</a> keeps your email address, and your name and picture if you sign in with Google. It uses cookies to keep you signed in.</li>
-<li><a href="https://www.convex.dev/legal/privacy">Convex</a> keeps your saves, and earlier copies of them, so you can go back to one.</li>
-<li>To fix problems, I can see what is stored. Other players can’t see your saves.</li>
+<li><a href="https://www.convex.dev/legal/privacy">Convex</a> keeps your saves, and earlier copies of them, so you can go back to one. When you sign in, a game may add what it had already saved in your browser.</li>
+<li>We can see everything saved in your account, in every game, including things you haven’t published and the names you give them. We may use it and show it to other people, as the <a href="/terms#yours">terms of use</a> say.</li>
+<li>We don’t show anyone your email address, or the name and picture from Google.</li>
 </ul>
-<p>On <a href="/account">your account page</a> you can download or delete each save, or delete the whole account. Deleting the account deletes everything these games keep for it online. Maps you published in Margin of Error stay playable, without your name, and pages you shared stay with the people you shared them with.</p>
+<p>We use this to run, improve and show off the games, to keep them safe, and to email you about your account and the games when we need to. We keep it until you delete it.</p>
+<p>Accounts are for people who are 13 or older. If a younger child has made one, email us and we’ll delete it.</p>
+</div>
+</section>
 
-<h2>Who keeps the counts</h2>
-<p><a href="https://posthog.com/privacy">PostHog</a> keeps them, in the US. To tell how many people visit each day, it mixes your IP address and browser into a code that changes every day. The code is the same on every Stay Put Games site, so I can see how many visitors go on to play. PostHog doesn’t keep the IP address.</p>
+<section id="email">
+<h2>If you email us</h2>
+<p class="short">We keep your email so we can answer it.</p>
+<div>
+<p><a href="https://resend.com/legal/privacy-policy">Resend</a> and <a href="https://policies.google.com/privacy">Google</a>, which handle our email, keep your message, your name and your email address for us. We use them to answer you and to look into what you’ve told us. We keep them while we may need them for that, and we’ll delete them if you ask, unless the law requires us to keep them.</p>
+</div>
+</section>
 
-<h2>What stays in this browser</h2>
-<p>Whether you’ve seen the opening, whether you turned off counting, and, if you have an account, that you’re signed in.</p>
+<section id="public">
+<h2>What other people can see</h2>
+<p class="short">What you make public, and anything from your account that we choose to show. So don’t use your real name, or save anything private.</p>
+<div>
+<p>Without an account, nothing, until you choose to share something. With one, these are public:</p>
+<ul>
+<li>Your player name, once you pick one. People can search for it, and it’s shown on everything below.</li>
+<li>Maps and lists you publish.</li>
+<li>Times you post, and your place on a leaderboard.</li>
+<li>Your results and replays, in a match the game told you was public before it began.</li>
+</ul>
+<p>We may also show anything else saved in your account, such as a mech you built, its name, your player name and how far you got. It could be on a game’s homepage, in a list of the best, in a video or in a post, and we won’t ask first. Other people may copy what’s shown. The <a href="/terms#yours">terms of use</a> say more. To have your player name taken off something we show, email us.</p>
+</div>
+</section>
 
-<h2>Turning it off</h2>
-<p>Use the button at the top of this page. It works for this site in this browser, and each game’s privacy page covers that game. If your browser sends Do Not Track or Global Privacy Control, counting is already off.</p>
+<section id="sharing">
+<h2>Who else gets it</h2>
+<p class="short">We don’t sell it, and there are no ads.</p>
+<div>
+<p>We don’t sell personal information, or share it for advertising.</p>
+<p>The companies named on this page keep or handle information for us so the site and accounts work. <a href="https://vercel.com/legal/privacy-policy">Vercel</a> hosts the site, so it’s sent your IP address, as every website is.</p>
+<p>Apart from them, and from what we show as described above, we share information that isn’t public only:</p>
+<ul>
+<li>if you ask us to;</li>
+<li>if the law requires it, or to protect people, our rights or the games from harm; or</li>
+<li>with whoever takes over Stay Put Games, such as a company set up to run it, for the uses described here.</li>
+</ul>
+</div>
+</section>
 
+<section id="deleting">
+<h2>Seeing, moving or deleting it</h2>
+<p class="short">You can download or delete your things whenever you like, and ask us what we have.</p>
+<div>
+<p>On <a href="/account">your account page</a> you can download or delete each save, or delete the whole account. Deleting the account deletes what these games keep for it online, with these exceptions:</p>
+<ul>
+<li>Maps you published in Margin of Error stay playable, without your name, and pages you shared stay with the people you shared them with. Unpublish a map first if you want it gone.</li>
+<li>Margin of Error’s private backups keep a copy until newer backups replace them.</li>
+<li>Things we’ve already shown, such as in videos and posts, and other players’ copies may stay.</li>
+</ul>
+<p>Wherever you live, you can also <a href="mailto:privacy@stayputgames.com">email us</a> to ask what we keep about you, get a copy, or have it corrected or deleted, with the same exceptions. We’ll answer within 30 days, and may first check that the account is yours.</p>
+<p>The law where you live may give you more rights, such as to object to how we use your information, to limit it, or to complain to a data protection authority. We won’t treat you any differently for using your rights.</p>
+</div>
+</section>
+
+<section id="reasons">
+<h2>Our legal reasons</h2>
+<p class="short">We use your information to run what you asked for, and to make the games better.</p>
+<div>
+<p>Some places, such as the EU and the UK, only allow personal information to be used for certain reasons. These are ours:</p>
+<ul>
+<li><strong>Our agreement with you.</strong> We need your account information, and what you save, to give you the account and do what the <a href="/terms">terms of use</a> say.</li>
+<li><strong>Our legitimate interests.</strong> We count visits, answer email, keep the games safe, and improve and show off the games because we have good reasons to, and only where your rights don’t outweigh them.</li>
+<li><strong>The law.</strong> Sometimes it requires us to keep or share something.</li>
+</ul>
+</div>
+</section>
+
+<section id="browser">
+<h2>What stays in your browser</h2>
+<p class="short">A few settings, and nothing that follows you around.</p>
+<div>
+<p>Whether you’ve seen the opening, whether you turned off counting, and, if you have an account, that you’re signed in. Only signing in uses cookies.</p>
+</div>
+</section>
+
+<section id="safety">
+<h2>Keeping it safe</h2>
+<p class="short">We take care of it, but nothing online is perfectly safe.</p>
+<div>
+<p>Information is sent over encrypted connections, and only we and the companies named on this page can reach what isn’t public. No way of storing or sending information is completely secure, so we can’t guarantee it.</p>
+<p>Information is kept in the US. If you live somewhere else, using an account sends it there.</p>
+</div>
+</section>
+
+<section id="changes">
+<h2>If this changes</h2>
+<p class="short">We’ll update this page, and tell you about anything big.</p>
+<div>
+<p>We’ll change the date at the top. If a change matters to people with accounts, we’ll tell them before it happens. We’ll ask before using private information you’ve already given us in a materially different way.</p>
+</div>
+</section>
+
+<section id="questions">
 <h2>Questions</h2>
-<p>Ask on <a href="https://github.com/michaeldrotar/stay-put-games/issues">GitHub</a>. Questions there are public.</p>
-<p>Updated December 27, 2026</p>
+<p class="short">Email us.</p>
+<div>
+<p>Write to <a href="mailto:privacy@stayputgames.com">privacy@stayputgames.com</a>.</p>
+</div>
+</section>
 </main>
 <script async src="/count.js"></script>
 </body>

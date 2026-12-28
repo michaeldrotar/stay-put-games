@@ -3,9 +3,10 @@
 What the games' sites share. A rule that only one game needs goes in that game's AGENTS.md. Add a rule only when agents have got something wrong without it.
 
 - **Pages:** `/` is the homepage. It markets the game and links to Play. The game is at `/play`. Add other pages when people need to link to them or come back to them, such as Margin of Error's `/editor` or a leaderboard.
-- **Links:** every page links to the game's homepage, and the homepage links to https://www.stayputgames.com, with the [strip](README.md#add-the-strip-to-a-game) that the sites share. Kids' games use a line in the footer instead.
+- **Links:** every page links to the game's homepage, and the homepage links to https://www.stayputgames.com, with the [strip](README.md#add-the-strip-to-a-game) that the sites share, to its [terms](https://www.stayputgames.com/terms) and to the game's own privacy page. Kids' games link to the studio in the footer instead of the strip.
 - **Accessibility:** homepages follow [this site's rules](AGENTS.md#accessibility).
-- **Accounts:** every game can be played without one, and saves in the browser. A Stay Put Games account is optional, shared by all the games, and lets players keep their things online.
+- **Accounts:** every game can be played without one, and saves in the browser. A Stay Put Games account is optional, shared by all the games except kids' games, and lets players keep their things online.
+- **Kids' games:** no accounts, public names, online play or chat. They save only on the device, and have their own privacy page and terms, like [Bellamy's](https://github.com/michaeldrotar/bellamys-big-adventure/blob/main/privacy.html).
 - **Visit counts:** every site [counts visits](README.md#count-visits-and-play) without cookies. Never send anything that could identify a player.
 - **Online matches:** use the shared [relay passes](README.md#relay-passes), and work without one too. Never give a game a Cloudflare key of its own, because the relay costs money past its free amount.
 - **Publishing:** merging to `main` publishes nothing. Changes go out [overnight](README.md#publishing). Publish sooner only when asked to.
