@@ -89,7 +89,7 @@ To add a site at `*.stayputgames.com`:
 
 1. Put `<script async src="https://www.stayputgames.com/count.js"></script>` on its homepage, `/play` and `/privacy`. If it can't load, nothing is counted and the site works as usual.
 2. Pass `/ingest` on to PostHog with this rewrite in its `vercel.json`: `{ "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }`.
-3. Link `/privacy` from its homepage. In that page, `<button id="counting" hidden></button>` turns counting off and on, and `<p id="counting-status" role="status"></p>` says which it is.
+3. Link `/privacy` from its homepage.
 
 | Event | When | Tells you |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ Each says how many seconds had been `played` since the page opened. The game's R
 
 A visitor has the same code on every site for one day, so PostHog can follow the way from this homepage into a game.
 
-Only `*.stayputgames.com` counts, so local copies, previews and tests send nothing. Neither do addresses with `?dev`, robots, browsers that send Do Not Track or Global Privacy Control, and people who turned counting off. Never send anything that could identify a player, and list everything that is sent on the privacy pages.
+Only `*.stayputgames.com` counts, so local copies, previews and tests send nothing. Neither do addresses with `?dev`, robots, browsers that send Do Not Track or Global Privacy Control, and people who once turned counting off. Never send anything that could identify a player, and list everything that is sent on the privacy pages.
 
 PostHog needs **Cookieless tracking** turned on in the project's Web analytics settings, or it drops the counts. The project is on PostHog's free plan, with 1,000,000 events a month, and has no paid subscription.
 

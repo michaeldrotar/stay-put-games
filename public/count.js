@@ -6,7 +6,7 @@
   const IDLE = 30_000 // a longer pause is time away, not play
   const { hostname, pathname, search, origin } = location
 
-  /** Without storage there's no way to know whether someone turned counting off, so they aren't counted. */
+  /** Some people turned counting off with a button that was once here. Without storage there's no way to know, so they aren't counted. */
   const isOff = () => { try { return localStorage.getItem(OFF) !== null } catch { return true } }
   const asksForPrivacy = navigator.globalPrivacyControl || navigator.doNotTrack === '1'
   const live = hostname.endsWith('.stayputgames.com')
@@ -120,25 +120,5 @@
     }
     addEventListener('error', event => event.message && failed(event.error, `${event.filename}:${event.lineno}:${event.colno}`))
     addEventListener('unhandledrejection', ({ reason }) => failed(reason, reason?.stack?.match(/https?:[^\s()?#]+:\d+:\d+/)?.[0]))
-  }
-
-  // The button on a privacy page
-
-  const button = document.getElementById('counting'), status = document.getElementById('counting-status')
-  if (button && asksForPrivacy) status.textContent = 'Your browser asks sites not to track you, so nothing is counted.'
-  else if (button) {
-    const label = button.querySelector('span') ?? button // a site may add an icon
-    const show = () => {
-      const off = isOff()
-      label.textContent = off ? 'Turn counting on' : 'Turn counting off'
-      button.setAttribute('data-off', off)
-      status.textContent = off ? 'Counting is off for this site in this browser.' : 'Counting is on for this site in this browser.'
-    }
-    button.addEventListener('click', () => {
-      try { isOff() ? localStorage.removeItem(OFF) : localStorage.setItem(OFF, '1') } catch {}
-      show()
-    })
-    show()
-    button.hidden = false
   }
 }
