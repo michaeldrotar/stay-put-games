@@ -73,7 +73,7 @@ export async function signIn() {
   clerk.openSignIn({ withSignUp: true, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href })
 }
 
-const QUERIES = ['pull', 'all', 'read']
+const QUERIES = ['pull', 'all', 'read', 'browse']
 // Browsers let a small `keepalive` request finish after the page closes.
 const MAX_KEEPALIVE = 60_000
 

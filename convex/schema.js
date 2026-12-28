@@ -10,7 +10,8 @@ export default defineSchema({
   // A save without `data` was deleted, and the row tells the player's other devices.
   // `day` and `writes` count today's changes.
   saves: defineTable({ ...save, data: v.optional(v.string()), revision: v.number(), day: v.number(), writes: v.number() })
-    .index('by_user_game_slot', ['user', 'game', 'slot']),
+    .index('by_user_game_slot', ['user', 'game', 'slot'])
+    .index('by_game', ['game']),
   // What a save replaced. `earlier` copies are routine. `replaced` ones hold progress that a player chose against, erased or restored over.
   copies: defineTable({ ...save, data: v.string(), why: v.union(v.literal('earlier'), v.literal('replaced')) })
     .index('by_user_game_slot_why', ['user', 'game', 'slot', 'why']),

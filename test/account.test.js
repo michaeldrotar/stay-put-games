@@ -11,7 +11,7 @@ const modules = {
   '../convex/saves.js': () => import('../convex/saves.js'),
   '../convex/http.js': () => import('../convex/http.js'),
 }
-const QUERIES = ['pull', 'all', 'read']
+const QUERIES = ['pull', 'all', 'read', 'browse']
 const refuses = (promise, message) => assert.rejects(promise, error => message.test(String(error.data ?? error.message)))
 
 // The real store, and devices that play a game whose save is a list of what its player did.
@@ -319,4 +319,33 @@ test('no progress is ever lost, whatever order things happen in', async () => {
     for (const it of [...devices, ...devices]) assert.equal(await it.check('ada'), 'saved')
     assert.deepEqual(Object.fromEntries(devices[0].saves), Object.fromEntries(devices[1].saves), `Different saves after:\n${log.join('\n')}`)
   }
+})
+
+// The ID that Clerk gives an account made at that time.
+function idFrom(time, n = 0) {
+  let bits = (BigInt(Date.parse(time) / 1000 - 1.4e9) << 128n) + BigInt(n), id = ''
+  for (let i = 0; i < 27; i++, bits /= 62n) id = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'[Number(bits % 62n)] + id
+  return `user_${id}`
+}
+
+test('only the site’s owner can look through saves, a few at a time, of players who agreed to the terms', async t => {
+  const { as } = setUp(), owner = idFrom('2026-03-01T12:00:00Z'), save = { game: 'riftwright', slot: '1', version: 1, note: '', base: 0 }
+  const players = Array.from({ length: 45 }, (_, i) => idFrom('2026-12-29T12:00:00Z', i))
+  const older = Array.from({ length: 25 }, (_, i) => idFrom('2026-12-28T23:00:00Z', i))
+  for (const user of [owner, ...older, ...players, 'someone']) await as(user)('push', { ...save, data: user })
+  await as(players[0])('erase', { game: 'riftwright', slot: '1', base: 1 })
+  const first = { game: 'riftwright', cursor: null }
+  await refuses(as(owner)('browse', first), /owner/)
+  process.env.OWNER_ID = owner
+  t.after(() => { delete process.env.OWNER_ID })
+  await refuses(as(players[1])('browse', first), /owner/)
+
+  const seen = []
+  for (let cursor = null, more = true; more; more = cursor !== null) {
+    const { saves, next } = await as(owner)('browse', { game: 'riftwright', cursor })
+    for (const save of saves) assert.deepEqual(Object.keys(save).sort(), ['data', 'savedAt'])
+    seen.push(...saves.map(save => save.data))
+    cursor = next
+  }
+  assert.deepEqual(seen.sort(), [owner, ...players.slice(1)].sort())
 })
