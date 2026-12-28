@@ -17,7 +17,8 @@ const TEAM = 'michael-drotars-projects'
 const run = promisify(execFile)
 const git = (...args) => run('git', args, { env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' }, timeout: 120_000 })
 // Windows can only start npx through a shell. None of these arguments has a space or a quote in it.
-const vercel = (...args) => run('npx', ['--yes', VERCEL, ...args, '--scope', TEAM], { shell: true, timeout: 900_000, maxBuffer: 1e8 })
+const vercelIn = (cwd, ...args) => run('npx', ['--yes', VERCEL, ...args, '--scope', TEAM], { cwd, shell: true, timeout: 900_000, maxBuffer: 1e8 })
+const vercel = (...args) => vercelIn(undefined, ...args)
 const api = async (path) => {
   const { stdout } = await vercel('api', `"${path}"`)
   return JSON.parse(stdout.slice(stdout.indexOf('{')))
@@ -37,47 +38,68 @@ async function look(site) {
     git('ls-remote', `https://github.com/michaeldrotar/${site.name}`, 'refs/heads/main'),
     api(`/v6/deployments?projectId=${project.id}&target=production&limit=50`),
   ])
-  return { site, ...plan({ main: stdout.split('\t')[0], live: project.targets?.production, deployments, asked: names.length > 0 }) }
+  return { site, before: project.targets?.production?.url, ...plan({ main: stdout.split('\t')[0], live: project.targets?.production, deployments, asked: names.length > 0 }) }
 }
 
-async function publish({ site, main }) {
+/** Builds the latest commit first, and then switches the site's address over to it. */
+async function publish(site) {
   const folder = await mkdtemp(join(tmpdir(), `${site.name}-`))
   try {
     await git('-c', 'core.autocrlf=false', 'clone', '--quiet', '--depth', '1', `https://github.com/michaeldrotar/${site.name}`, folder)
-    const { stdout } = await git('-C', folder, 'rev-parse', 'HEAD')
-    main = stdout.trim()
-    await vercel('deploy', '--prod', '--yes', '--archive', 'tgz', '--project', site.project, '--meta', `commit=${main}`, '--cwd', `"${folder}"`)
+    const commit = (await git('-C', folder, 'rev-parse', 'HEAD')).stdout.trim()
+    // From the site's own folder: --cwd would still use the vercel.json of the folder this runs in.
+    const { stdout } = await vercelIn(folder, 'deploy', '--prod', '--skip-domain', '--yes', '--archive', 'tgz', '--project', site.project, '--meta', `commit=${commit}`)
+    const [address] = stdout.match(/https:\/\/[a-z0-9-]+\.vercel\.app/) ?? []
+    if (!address) throw new Error(`Vercel gave no address for the new version:\n${stdout}`)
+    await vercel('promote', address, '--yes')
+    return commit
   } finally {
     await rm(folder, { recursive: true, force: true, maxRetries: 5 })
   }
-  return main
 }
 
 const looks = await Promise.all(sites.map(look))
+const published = []
 let failed = false
-for (const { site, deploy, say, main } of looks) {
+
+/** Goes back to the version from before if the new one doesn't work. */
+async function keepIfWorking({ site, before, commit }) {
+  const problems = await liveProblems(site)
+  if (!problems.length) return true
+  failed = true
+  await vercel('rollback', `https://${before}`, '--yes')
+  const still = await liveProblems(site)
+  console.log(`${site.name}: ${commit.slice(0, 7)} was taken back, because ${problems.join(', and ')}. ${still.length ? `IT IS STILL BROKEN: ${still.join(', and ')}` : 'The version from before is live again'}`)
+  return false
+}
+
+for (const { site, before, deploy, say } of looks) {
   if (!deploy || check) {
     console.log(`${site.name}: ${say}`)
     continue
   }
   try {
-    const commit = await publish({ site, main })
-    const problems = await liveProblems(site)
-    console.log(`${site.name}: published ${commit.slice(0, 7)}${problems.length ? `, but ${problems.join(', and ')}` : ` and checked ${site.url}`}`)
-    if (!problems.length) continue
+    const one = { site, before, commit: await publish(site) }
+    // For a few seconds Vercel can still answer with the old version.
+    await new Promise((resolve) => setTimeout(resolve, 10_000))
+    if (await keepIfWorking(one)) {
+      published.push(one)
+      continue
+    }
   } catch (error) {
+    failed = true
     const said = `${error.stdout ?? ''}${error.stderr ?? ''}` || error.message
     if (/api-deployments-free-per-day|more than 100/.test(said)) {
       console.log(`${site.name}: Vercel's daily limit is used up, so nothing more can be published for now`)
-      failed = true
       break
     }
     console.log(`${site.name}: could not be published\n${said.trim().split('\n').slice(-15).join('\n')}`)
   }
-  failed = true
   if (site.relay) {
     console.log('The other sites depend on this one, so they are left as they are')
     break
   }
 }
+// Once more at the end, in case a first look still saw an old version.
+for (const one of published) if (await keepIfWorking(one)) console.log(`${one.site.name}: published ${one.commit.slice(0, 7)} and checked ${one.site.url}`)
 process.exitCode = failed ? 1 : 0
