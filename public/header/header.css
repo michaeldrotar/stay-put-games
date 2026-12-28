@@ -1,0 +1,13 @@
+/* The strip across the top of every game's site. README.md explains how a game adds it.
+   `:not(#_)` and `[href]` keep a game's own styles from changing it. */
+:root:has(stay-put-header) { scroll-padding-top: 32px }
+stay-put-header:not(#_) { all: initial; position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; box-sizing: border-box; height: 32px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); border-bottom: 1px solid #34373f; background: #15171c; color: #b9b6ae; font: 600 13px/31px system-ui, sans-serif; white-space: nowrap; -webkit-tap-highlight-color: transparent }
+/* The strip is thin, so what can be pressed reaches 12 pixels below it. */
+stay-put-header:not(#_) > a[href] { all: unset; position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 44px; padding: 0 8px 13px; cursor: pointer; transition: transform .1s }
+stay-put-header:not(#_) > a[href]::before { all: unset; content: ''; width: 16px; height: 16px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M27.5 0L32 3.2L37 0.5L42 6.5L39 9L62.5 26.5L58 34L32 16.5L6 34.5L1.5 27L25 9L22 6ZM11 35.5L25 26L27 49L37.5 50.5L39 26L53 35L49.5 63L15.5 60.5Z'/%3E%3C/svg%3E") center / contain no-repeat }
+stay-put-header:not(#_) > a[href]:active { transform: scale(.96) }
+stay-put-header:not(#_) > a[href]:focus-visible { color: #f4efe4 }
+stay-put-header:not(#_) > a[href]:focus-visible::after { all: unset; content: ''; position: absolute; inset: 3px 3px 16px; outline: 2px solid #ffc83d }
+@media (hover: hover) { stay-put-header:not(#_) > a[href]:hover { color: #f4efe4 } }
+@media (prefers-reduced-motion: reduce) { stay-put-header:not(#_) > a[href]:not(#_) { transition: none; transform: none } }
+@media (forced-colors: active) { stay-put-header:not(#_) > a[href]::before { background: LinkText } }

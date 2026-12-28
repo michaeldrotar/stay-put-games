@@ -3,7 +3,7 @@
 What the games' sites share. A rule that only one game needs goes in that game's AGENTS.md. Add a rule only when agents have got something wrong without it.
 
 - **Pages:** `/` is the homepage. It markets the game and links to Play. The game is at `/play`. Add other pages when people need to link to them or come back to them, such as Margin of Error's `/editor` or a leaderboard.
-- **Links:** every page links to the game's homepage, and the homepage links to https://www.stayputgames.com.
+- **Links:** every page links to the game's homepage, and the homepage links to https://www.stayputgames.com, with the [strip](README.md#add-the-strip-to-a-game) that the sites share. Kids' games use a line in the footer instead.
 - **Accessibility:** homepages follow [this site's rules](AGENTS.md#accessibility).
 - **Accounts:** every game can be played without one, and saves in the browser. A Stay Put Games account is optional, shared by all the games, and lets players keep their things online.
 - **Visit counts:** every site [counts visits](README.md#count-visits-and-play) without cookies. Never send anything that could identify a player.
