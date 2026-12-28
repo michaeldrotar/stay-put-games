@@ -52,29 +52,74 @@
   else visit()
   addEventListener('pageshow', event => { if (event.persisted) visit() })
 
-  // Play time
+  // Play
 
   if (/^\/play(\/|$)/.test(pathname)) {
-    let last = 0, unsent = 0, sent = false
-    const active = () => {
+    let last = 0, unsent = 0, sent = false, played = 0
+    const used = {} // how long each way to play was used
+    const active = how => {
       const now = Date.now()
-      if (last) unsent += Math.min(Math.max(0, now - last), IDLE)
+      const added = last ? Math.min(Math.max(0, now - last), IDLE) : 0
+      unsent += added
+      played += added
       last = now
+      if (how) used[how] = (used[how] ?? 0) + added
     }
-    for (const type of ['pointerdown', 'pointermove', 'keydown']) addEventListener(type, active, { capture: true, passive: true })
+    for (const type of ['pointerdown', 'pointermove']) addEventListener(type, event => active(event.pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true, passive: true })
+    addEventListener('keydown', () => active('keys'), { capture: true, passive: true })
     addEventListener('gamepadconnected', () => setInterval(() => {
-      if (!document.hidden && navigator.getGamepads().some(pad => pad && (pad.buttons.some(button => button.pressed) || pad.axes.some(axis => Math.abs(axis) > 0.5)))) active()
+      if (!document.hidden && navigator.getGamepads().some(pad => pad && (pad.buttons.some(button => button.pressed) || pad.axes.some(axis => Math.abs(axis) > 0.5)))) active('gamepad')
     }, 2000), { once: true })
+
+    // Frames are counted a second at a time, and only while someone plays.
+    let frames = 0, since = 0, seconds = 0, drawn = 0, slow = 0
+    const frame = now => {
+      requestAnimationFrame(frame)
+      if (now - since < 1000) return void frames++
+      // A gap is a page that was hidden or loading, not a slow game.
+      if (last && now - since < 2000 && Date.now() - last < IDLE) {
+        const rate = (frames + 1) * 1000 / (now - since)
+        seconds++
+        drawn += rate
+        if (rate < 30) slow++
+      }
+      frames = 0
+      since = now
+    }
+    requestAnimationFrame(frame)
+
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || !last) return
       active()
       last = 0
       // Someone who keeps switching tabs is counted once a minute at most.
       if (unsent < (sent ? 60_000 : 1000)) return
-      send('game_left', { seconds: Math.round(unsent / 1000) })
-      unsent = 0
+      send('game_left', {
+        seconds: Math.round(unsent / 1000),
+        input: Object.keys(used).sort((a, b) => used[b] - used[a])[0],
+        ...(seconds && { fps: Math.round(drawn / seconds), slow_share: Math.round(slow / seconds * 100) / 100 }),
+        ...window.counting?.()
+      })
+      unsent = seconds = drawn = slow = 0
+      for (const how in used) delete used[how]
       sent = true
     })
+
+    // What happens in the game. A game adds to `counts` whether or not this script has arrived.
+    const count = ([event, properties]) => send(event, { ...properties, played: Math.round(played / 1000) })
+    const waiting = window.counts ?? []
+    window.counts = { push: count }
+    waiting.forEach(count)
+
+    // Only the kind of error and its place in the game's code: a message could quote a save.
+    let errors = 0
+    const failed = (error, place) => {
+      if (place && !place.startsWith(origin)) return // a browser extension's
+      // The page's own address may hold a save after the ? or #.
+      if (errors++ < 3) count(['game_error', { error: error?.name ?? 'Error', at: place?.slice(origin.length).replace(/[?#].*(?=:\d+:\d+$)/, '') }])
+    }
+    addEventListener('error', event => event.message && failed(event.error, `${event.filename}:${event.lineno}:${event.colno}`))
+    addEventListener('unhandledrejection', ({ reason }) => failed(reason, reason?.stack?.match(/https?:[^\s()?#]+:\d+:\d+/)?.[0]))
   }
 
   // The button on a privacy page
