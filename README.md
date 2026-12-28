@@ -102,6 +102,18 @@ It needs these settings in Vercel, and gives out no passes without them:
 | `CLOUDFLARE_ACCOUNT_ID` | The account's ID |
 | `CLOUDFLARE_USAGE_TOKEN` | A token that can only read Account Analytics |
 
+## Email
+
+[Resend](https://resend.com) handles email for `hello@stayputgames.com` and `privacy@stayputgames.com`, and keeps a copy in its inboxes. Open it from the Resend integration in Vercel. When an email arrives, Resend calls [api/mail.js](api/mail.js), which forwards it to the owner's mailbox. The free plan covers 100 emails a day, and each forwarded one counts as two.
+
+It needs these settings in Vercel, and forwards nothing without them:
+
+| Setting | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | The key called "Forwarding on stayputgames.com" in Resend, with full access so it can read what arrived |
+| `RESEND_WEBHOOK_SECRET` | The signing secret of the `inbox.email.received` webhook in Resend |
+| `MAIL_TO` | The mailbox to forward to |
+
 ## Workbench
 
 `/workbench` steps through the intro frame by frame and compares versions of the intro, the game previews and the logo. It isn't linked or indexed.
