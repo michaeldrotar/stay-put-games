@@ -11,7 +11,8 @@
   const asksForPrivacy = navigator.globalPrivacyControl || navigator.doNotTrack === '1'
   const live = hostname.endsWith('.stayputgames.com')
   const robot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)
-  const preview = new URLSearchParams(search).has('dev')
+  // Only admins have previews, so to anyone who isn't signed in, `?dev` means nothing.
+  const preview = new URLSearchParams(search).has('dev') && /(^|; )__client_uat\w*=[1-9]/.test(document.cookie)
 
   function send(event, properties) {
     if (!live || robot || preview || asksForPrivacy || isOff()) return

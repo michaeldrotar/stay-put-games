@@ -110,7 +110,7 @@ Each says how many seconds had been `played` since the page opened. The game's R
 
 A visitor has the same code on every site for one day, so PostHog can follow the way from this homepage into a game.
 
-Only `*.stayputgames.com` counts, so local copies, previews and tests send nothing. Neither do addresses with `?dev`, robots, browsers that send Do Not Track or Global Privacy Control, and people who once turned counting off. Never send anything that could identify a player, and list everything that is sent on the privacy pages.
+Only `*.stayputgames.com` counts, so local copies, previews and tests send nothing. Neither do admins’ [previews](#admin-pages), robots, browsers that send Do Not Track or Global Privacy Control, and people who once turned counting off. Never send anything that could identify a player, and list everything that is sent on the privacy pages.
 
 PostHog needs **Cookieless tracking** turned on in the project's Web analytics settings, or it drops the counts. The project is on PostHog's free plan, with 1,000,000 events a month, and has no paid subscription.
 
@@ -186,7 +186,29 @@ On `localhost`, sign-in uses Clerk's development copy. Use any address like `nam
 
 The live store needs two settings: `CLERK_JWT_ISSUER_DOMAIN`, which is `https://clerk.stayputgames.com`, and `CLERK_WEBHOOK_SIGNING_SECRET`, from a [Clerk webhook](https://dashboard.clerk.com/~/webhooks) for `user.deleted` that points to `/clerk-events` at the store's HTTP actions address. That deletes the saves of an account that is deleted anywhere.
 
-[Riftwright’s `/best`](https://riftwright.stayputgames.com/best) shows the owner the best mechs in players’ saves, through `browse` in [saves.js](convex/saves.js). It needs a third setting, `OWNER_ID`, the ID that Clerk gave the owner’s account. Without it, nobody gets in. It leaves out players who haven’t agreed to a version of the terms that allows it.
+[Riftwright’s `/admin/best`](https://riftwright.stayputgames.com/admin/best) shows an admin the best mechs in players’ saves, through `browse` in [saves.js](convex/saves.js). It leaves out players who haven’t agreed to a version of the terms that allows it.
+
+### Roles
+
+Clerk keeps each account's roles, so they work on every site. In [its dashboard](https://dashboard.clerk.com/apps/app_3NuR2ptxjwBrH4dUVbICN6luRey), choose a user and set their public metadata to `{ "roles": ["admin"] }`. Players can't change it. `admin` is the only role, and opens the [admin pages](#admin-pages) and what they show in every game.
+
+Clerk signs the roles into the pass that each database checks, once its [session token](https://dashboard.clerk.com/~/sessions) has the claim `"roles": "{{user.public_metadata.roles}}"`. A pass lasts a minute, so a change takes about that long. What a role allows is up to each database, in its own code.
+
+## Admin pages
+
+What is only for admins is under `/admin`, here and in each game. [This site’s](public/admin/index.html) links to all of them. The `X-Robots-Tag` header in `vercel.json` keeps everything there out of search.
+
+[admin.js](public/admin/admin.js) shows a page while an admin is signed in. To anyone else, and to an admin while signed out, it looks like an address with nothing there, so sign in on [the account page](https://www.stayputgames.com/account) first. On `localhost` it opens without an account. To add one:
+
+```html
+<link rel="stylesheet" href="https://www.stayputgames.com/admin/admin.css">
+<script type="module" src="https://www.stayputgames.com/admin/admin.js"></script>
+<body class="admin"><main data-admin hidden>…</main></body>
+```
+
+A script can wait for `admin`, which it exports. The page’s own files are still public, so get anything private from a server that checks who is asking, as `browse` does. Margin of Error checks with its own database, and Bellamy has no accounts, so its stats are linked from this site’s page.
+
+Developer features outside `/admin`, such as Parallax’s `?dev`, follow the same rule. Ask `isAdmin()` from [is-admin.js](public/admin/is-admin.js), and if the answer is no, carry on as if the address had nothing extra in it. A game without accounts has them only in local copies.
 
 ## Relay passes
 
@@ -216,7 +238,7 @@ It needs these settings in Vercel, and forwards nothing without them:
 
 ## Workbench
 
-`/workbench` steps through the intro frame by frame and compares versions of the intro, the game previews and the logo. It isn't linked or indexed.
+[`/admin/workbench`](#admin-pages) steps through the intro frame by frame and compares versions of the intro, the game previews and the logo.
 
 ## Logo
 

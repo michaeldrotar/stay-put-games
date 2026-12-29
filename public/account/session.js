@@ -1,7 +1,7 @@
 // Who is signed in, and asking the save store as them. Clerk only loads when someone signs in or already has.
 import { TERMS, TERMS_SINCE } from './terms.js'
 
-const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+export const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
 const CLERK = LOCAL ? 'usable-bengal-4902.clerk.accounts.dev' : 'clerk.stayputgames.com'
 const STORE = LOCAL ? 'http://127.0.0.1:3230' : 'https://disciplined-loris-630.convex.cloud'
 // Previews and copies elsewhere have no accounts.
@@ -75,7 +75,7 @@ export async function signIn() {
   clerk.openSignIn({ withSignUp: true, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href })
 }
 
-const QUERIES = ['pull', 'all', 'read', 'browse', 'agreement']
+const QUERIES = ['pull', 'all', 'read', 'admin', 'browse', 'agreement']
 // Browsers let a small `keepalive` request finish after the page closes.
 const MAX_KEEPALIVE = 60_000
 

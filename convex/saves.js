@@ -131,15 +131,22 @@ export const agree = mutation({
 // The oldest version of the terms that says we may look at saves.
 const MAY_LOOK = '2026-12-28'
 
-// Every player's saves of one game, a few at a time, for the site's owner. OWNER_ID holds the ID that Clerk gave their account, and nobody else gets an answer.
+// Admins have `admin` among the roles that Clerk keeps for their account and signs into their pass.
+async function isAdmin(ctx) {
+  const roles = (await ctx.auth.getUserIdentity())?.roles
+  return Array.isArray(roles) && roles.includes('admin')
+}
+export const admin = query({ args: {}, handler: isAdmin })
+
+// Every player's saves of one game, a few at a time, for an admin. Nobody else gets an answer.
 // It leaves out whose they are, and the saves of players who haven’t agreed to that.
 export const browse = query({
   args: { game: v.string(), cursor: v.union(v.string(), v.null()) },
   handler: async (ctx, { game, cursor }) => {
-    const owner = process.env.OWNER_ID
-    if (!owner || await me(ctx) !== owner) fail('Only the site’s owner can see this.')
+    if (!await isAdmin(ctx)) fail('Only an admin can see this.')
+    const self = await me(ctx)
     const { page, isDone, continueCursor } = await ctx.db.query('saves').withIndex('by_game', q => q.eq('game', game)).paginate({ cursor, numItems: 20 })
-    const may = await Promise.all(page.map(async ({ user }) => user === owner || await agreed(ctx, user) >= MAY_LOOK))
+    const may = await Promise.all(page.map(async ({ user }) => user === self || await agreed(ctx, user) >= MAY_LOOK))
     return { saves: page.filter(({ data }, i) => data !== undefined && may[i]).map(({ data, savedAt }) => ({ data, savedAt })), next: isDone ? null : continueCursor }
   },
 })
