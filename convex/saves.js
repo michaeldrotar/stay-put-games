@@ -132,7 +132,7 @@ export const agree = mutation({
 const MAY_LOOK = '2026-12-28'
 
 // Admins have `admin` among the roles that Clerk keeps for their account and signs into their pass.
-async function isAdmin(ctx) {
+export async function isAdmin(ctx) {
   const roles = (await ctx.auth.getUserIdentity())?.roles
   return Array.isArray(roles) && roles.includes('admin')
 }

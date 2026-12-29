@@ -1,6 +1,6 @@
 import { httpRouter } from 'convex/server'
 import { Webhook } from 'standardwebhooks'
-import { internal } from './_generated/api.js'
+import { api, internal } from './_generated/api.js'
 import { httpAction } from './_generated/server.js'
 
 const http = httpRouter()
@@ -24,5 +24,13 @@ http.route({
     if (event.type === 'user.deleted') await ctx.runMutation(internal.saves.accountDeleted, { user: event.data.id })
     return new Response(null, { status: 204 })
   }),
+})
+// Every game asks for this, so browsers and the site's own servers each keep it for 5 minutes.
+http.route({
+  path: '/holidays',
+  method: 'GET',
+  handler: httpAction(async ctx => Response.json(await ctx.runQuery(api.holidays.settings, {}), {
+    headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300, s-maxage=300' },
+  })),
 })
 export default http

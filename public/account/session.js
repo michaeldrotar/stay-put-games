@@ -75,18 +75,19 @@ export async function signIn() {
   clerk.openSignIn({ withSignUp: true, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href })
 }
 
-const QUERIES = ['pull', 'all', 'read', 'admin', 'browse', 'agreement']
+const QUERIES = ['pull', 'all', 'read', 'admin', 'browse', 'agreement', 'holidays:settings']
 // Browsers let a small `keepalive` request finish after the page closes.
 const MAX_KEEPALIVE = 60_000
 
-export const freshPass = () => window.Clerk.session?.getToken()
+export const freshPass = () => window.Clerk?.session?.getToken()
+// Asks the store for one of its functions in saves.js, or in another file, such as `holidays:change`.
 // While the page is `leaving` there is no time to wait for a fresh pass, so it uses the one at hand.
 export async function store(name, args = {}, leaving = false, known) {
   const pass = known ?? (leaving ? window.Clerk.session?.lastActiveToken?.getRawString() : await freshPass())
-  if (!pass) throw new Error('Nobody is signed in.')
-  const body = JSON.stringify({ path: `saves:${name}`, args, format: 'json' })
+  if (!pass && !LOCAL) throw new Error('Nobody is signed in.')
+  const body = JSON.stringify({ path: name.includes(':') ? name : `saves:${name}`, args, format: 'json' })
   const response = await fetch(`${STORE}/api/${QUERIES.includes(name) ? 'query' : 'mutation'}`, {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${pass}` }, body, keepalive: leaving && body.length < MAX_KEEPALIVE,
+    method: 'POST', headers: { 'content-type': 'application/json', ...(pass && { authorization: `Bearer ${pass}` }) }, body, keepalive: leaving && body.length < MAX_KEEPALIVE,
   })
   const answer = await response.json()
   if (answer.status !== 'success') throw Object.assign(new Error(answer.errorData ?? 'The save store could not answer.'), { refused: answer.errorData })

@@ -8,7 +8,7 @@ import { api } from '../convex/_generated/api.js'
 import schema from '../convex/schema.js'
 import { TERMS } from '../public/account/terms.js'
 
-const modules = { '../convex/_generated/api.js': () => import('../convex/_generated/api.js'), '../convex/saves.js': () => import('../convex/saves.js') }
+const modules = { '../convex/_generated/api.js': () => import('../convex/_generated/api.js'), '../convex/saves.js': () => import('../convex/saves.js'), '../convex/holidays.js': () => import('../convex/holidays.js') }
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const TYPES = { html: 'text/html', js: 'text/javascript', svg: 'image/svg+xml', css: 'text/css' }
 const GAME = `<!DOCTYPE html><html lang="en"><title>A game</title><meta name="viewport" content="width=device-width"><style>body { margin: 0 } main button, button { color: red; font: 40px serif; min-height: 90px; background: lime }</style>
@@ -31,12 +31,12 @@ async function open(t, { signedIn = true, joined = '2027-01-01', site = 'http://
       window.Clerk = { user: null, session: null, load: async () => { if (/__client_uat=1/.test(document.cookie)) set(ada) }, addListener: tell => listeners.push(tell), mountSignIn: form => { const go = document.createElement('button'); go.textContent = 'Continue'; go.onclick = () => set(ada); form.append(go) }, signOut: async then => { set(null); then() } }` : '' })
     if (port === '3230' || hostname.endsWith('.convex.cloud')) {
       if (request.method() === 'OPTIONS') return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
-      const { path, args } = request.postDataJSON(), value = await ada[pathname.endsWith('query') ? 'query' : 'mutation'](api.saves[path.split(':')[1]], args)
+      const { path, args } = request.postDataJSON(), [part, name] = path.split(':'), value = await ada[pathname.endsWith('query') ? 'query' : 'mutation'](api[part][name], args)
       return route.fulfill({ json: { status: 'success', value }, headers: { 'access-control-allow-origin': '*' } })
     }
     if (hostname !== new URL(site).hostname) return route.abort()
     if (port === '7000') return route.fulfill({ body: GAME, contentType: 'text/html; charset=utf-8' })
-    const file = /^\/(account|sign-in|admin|admin\/workbench)$/.test(pathname) ? `${pathname}/index.html` : pathname
+    const file = /^\/(account|sign-in|admin|admin\/(workbench|holidays))$/.test(pathname) ? `${pathname}/index.html` : pathname
     return route.fulfill({ body: await readFile(new URL(`../public${file}`, import.meta.url)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } })
   })
   const save = (slot, data, base = 0, extra = {}) => ada.mutation(api.saves.push, { game: 'riftwright', slot, data, version: 1, note: data, base, ...extra })
@@ -184,7 +184,7 @@ test('sign-in never sends people to someone else’s site', async t => {
 })
 
 test('the admin pages are only there for an admin, and on this computer', async t => {
-  const site = 'https://www.stayputgames.com', paths = ['/admin', '/admin/workbench']
+  const site = 'https://www.stayputgames.com', paths = ['/admin', '/admin/workbench', '/admin/holidays']
   const guest = await open(t, { signedIn: false, site }), player = await open(t, { site }), admin = await open(t, { site, roles: ['admin'] }), local = await open(t, { signedIn: false })
   const nothing = async ({ page }) => {
     await page.getByText('The page could not be found').waitFor()
@@ -205,4 +205,126 @@ test('the admin pages are only there for an admin, and on this computer', async 
   }
   await admin.page.evaluate(() => window.Clerk.signOut(() => {}))
   await nothing(admin)
+})
+
+// The holidays page with a pointer that drags one side of a holiday to a number of days.
+async function openHolidays(t, now, options = {}) {
+  const site = await open(t, { site: 'https://www.stayputgames.com', roles: ['admin'], ...options }), { page, ada } = site
+  await page.clock.setFixedTime(new Date(now))
+  await site.start('/admin/holidays')
+  const row = name => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: new RegExp(`^${name}( On now)?$`) }) })
+  const place = async (label, days) => {
+    const slider = page.getByLabel(label)
+    await slider.evaluate(element => element.scrollIntoView({ block: 'center' }))
+    const { x, y, width, height } = await slider.boundingBox(), out = (days - .5) / 30 * width
+    return [label.startsWith('Days before') ? x + width - out : x + out, y + height / 2]
+  }
+  const drag = async (label, from, to) => {
+    await page.mouse.move(...await place(label, from))
+    await page.mouse.down()
+    await page.mouse.move(...await place(label, to), { steps: 4 })
+  }
+  const text = async name => (await row(name).innerText()).replace(/\s+/g, ' ').replace(/ Days before .* Days after \S+( Year| Easter)?/, '').trim()
+  return { ...site, row, place, drag, text, settings: () => ada.query(api.holidays.settings, {}) }
+}
+
+test('an admin sees every holiday from January to December', async t => {
+  const { page, row, text, accessible } = await openHolidays(t, '2027-12-31T18:00Z')
+  await row('New Year').waitFor()
+  assert.deepEqual(await page.getByRole('listitem').getByRole('heading').evaluateAll(all => all.map(({ firstChild }) => firstChild.textContent)), [
+    'New Year', 'Valentine’s Day', 'St. Patrick’s Day', 'Western Easter', 'Perseid meteor shower', 'Halloween', 'US Thanksgiving', 'Christmas'])
+  assert.equal(await text('New Year'), 'New Year On now Sat, Jan 1, 2028 Dec 30 – Jan 3, 5 days')
+  assert.equal(await text('Western Easter'), 'Western Easter Sun, Apr 16, 2028 Apr 9 – 17, 9 days')
+  await accessible('holidays')
+})
+
+test('dragging the dots sets how many days a holiday lasts', async t => {
+  const { page, place, drag, text, settings, accessible } = await openHolidays(t, '2027-06-01T18:00Z')
+  const tops = () => page.getByRole('listitem').evaluateAll(all => all.map(item => item.getBoundingClientRect().top + scrollY))
+  await place('Days after Christmas', 1)
+  const before = await tops()
+  await drag('Days after Christmas', 1, 8)
+  assert.match(await text('Christmas'), /Dec 1 – Jan 2, 33 days Overlaps New Year, Dec 30 – Jan 2\.$/)
+  assert.match(await text('New Year'), /Overlaps Christmas, Dec 30 – Jan 2\.$/)
+  await page.mouse.move(...await place('Days after Christmas', 30))
+  assert.match(await text('Christmas'), /Overlaps New Year, Dec 30 – Jan 3\.$/)
+  assert.deepEqual(await tops(), before, 'nothing moves')
+  assert.deepEqual(await settings(), {}, 'nothing is saved before letting go')
+  await page.mouse.move(...await place('Days after Christmas', 8))
+  await page.mouse.up()
+  await page.getByText('Saved. Christmas is Dec 1 – Jan 2.').waitFor()
+  assert.deepEqual(await settings(), { christmas: { after: 8 } })
+  await accessible('saved')
+  await page.getByRole('button', { name: 'Undo' }).press('Enter')
+  await page.getByText('Undone. Christmas is Dec 1 – 26.').waitFor()
+  assert.deepEqual(await settings(), {})
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'christmas-after')
+
+  // Back to the square is zero, and so is anything on its other side.
+  await drag('Days before Western Easter', 7, -4)
+  await page.mouse.up()
+  await page.getByText('Saved. Western Easter is Apr 16 – 17.').waitFor()
+  assert.deepEqual(await settings(), { easter: { before: 0 } })
+})
+
+test('the days can be set with the keyboard', async t => {
+  const { page, settings } = await openHolidays(t, '2027-06-01T18:00Z')
+  const slider = page.getByLabel('Days before Halloween')
+  await slider.focus()
+  // The days before are on the left, so that is where more of them are.
+  for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowRight']) await page.keyboard.press(key)
+  await page.getByText('Saved. Halloween is Oct 16 – Nov 1.').waitFor()
+  assert.deepEqual(await settings(), { halloween: { before: 15 } })
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Tab')
+  await page.getByText('Saved. Halloween is Oct 31 – Nov 1.').waitFor()
+})
+
+test('a finger drags the dots sideways and scrolls the page up and down', async t => {
+  const { page, place, settings } = await openHolidays(t, '2027-06-01T18:00Z')
+  const fingers = await page.context().newCDPSession(page), touch = (type, ...at) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] })
+  await fingers.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  const [x, y] = await place('Days after Western Easter', 20), scrolled = await page.evaluate(() => scrollY)
+  await touch('touchStart', x, y)
+  for (let i = 1; i <= 10; i++) await touch('touchMove', x, y - i * 15)
+  await touch('touchEnd')
+  await page.waitForFunction(before => scrollY > before + 50, scrolled)
+  assert.equal(await page.getByLabel('Days after Western Easter').inputValue(), '1')
+
+  const [from, height] = await place('Days after Western Easter', 1), [to] = await place('Days after Western Easter', 10)
+  await touch('touchStart', from, height)
+  for (let i = 1; i <= 10; i++) await touch('touchMove', from + (to - from) * i / 10, height)
+  await touch('touchEnd')
+  await page.getByText('Saved. Western Easter').waitFor()
+  assert.deepEqual(await settings(), { easter: { after: 10 } })
+})
+
+test('the holidays page says when the store can’t be reached, and when a change isn’t saved', async t => {
+  const { page, drag, text, settings, accessible } = await openHolidays(t, '2027-06-01T18:00Z')
+  await page.getByRole('heading', { name: 'Halloween' }).waitFor()
+  await page.route('**/api/query', route => route.abort())
+  await page.reload()
+  // Without the store, nobody can be told apart from an admin either, so this is a copy on this computer.
+  const local = await open(t, { signedIn: false })
+  await local.page.route('**/api/query', route => route.abort())
+  await local.start('/admin/holidays')
+  await local.page.getByText('The holidays could not load.').waitFor()
+  await local.accessible('without the store')
+  await local.page.unroute('**/api/query')
+  await local.page.getByRole('button', { name: 'Try again' }).click()
+  await local.page.getByRole('heading', { name: 'Halloween' }).waitFor()
+
+  await page.unroute('**/api/query')
+  await page.reload()
+  await page.getByRole('heading', { name: 'Halloween' }).waitFor()
+  await page.route('**/api/mutation', route => route.abort())
+  await drag('Days after Halloween', 1, 5)
+  await page.mouse.up()
+  await page.getByText('Halloween is not saved. Check your connection.').waitFor()
+  assert.match(await text('Halloween'), /Not saved\./)
+  await accessible('not saved')
+  await page.unroute('**/api/mutation')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByText('Saved. Halloween').waitFor()
+  assert.deepEqual(await settings(), { halloween: { after: 5 } })
 })

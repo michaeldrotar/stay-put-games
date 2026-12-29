@@ -18,4 +18,7 @@ export default defineSchema({
   // Which version of the terms each player agreed to, and when. One row for each version.
   agreements: defineTable({ user: v.string(), version: v.string(), agreedAt: v.number() })
     .index('by_user_version', ['user', 'version']),
+  // How many days a holiday lasts, where an admin changed that. The rest is in public/holidays/holidays.js.
+  holidays: defineTable({ holiday: v.string(), before: v.optional(v.number()), after: v.optional(v.number()) })
+    .index('by_holiday', ['holiday']),
 })
