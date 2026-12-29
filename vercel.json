@@ -5,6 +5,8 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": "public",
+  "cleanUrls": true,
+  "trailingSlash": false,
   "rewrites": [{ "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }],
   "headers": [
     {
