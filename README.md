@@ -159,9 +159,17 @@ The store keeps the last 10 replaced versions of each save, and one earlier copy
 
 People agree to the [terms of use](public/terms/index.html) and the [privacy page](public/privacy/index.html) together. The store keeps which version each player agreed to, and when. A version is named after its date.
 
-- **Small changes**, such as clearer words, only change the date on the page.
-- **A change that needs a new yes** also changes [terms.js](public/account/terms.js): `TERMS` is the new date, and `TERMS_SINCE` is when it goes live. Deploy the store together with the site. Players are asked on [the sign-in page](public/sign-in/index.html) the next time they sign in, at most 7 days later, and on the account page. They can keep playing and saving if they don’t agree.
-- **Anything that uses what players made** has to name the oldest version that allows it, and skip players whose `agreed` version in [saves.js](convex/saves.js) is older. `MAY_LOOK` does that for `browse`.
+A small change, such as clearer words, only needs the new date at the top of the page. Ask for a new yes when we want to do something new with what players make or with their information, or when it changes their rights. Gather those changes, so that players are rarely asked:
+
+1. Change the page and its date. Under the date, say what’s new in a sentence or two of plain words, and when it starts for players who haven’t agreed: at least 30 days after this goes live. New players, and those who agree, have the new terms right away.
+2. Put the same words in the question on [the sign-in page](public/sign-in/index.html) and [the account page](public/account/index.html).
+3. In [terms.js](public/account/terms.js), set `TERMS` to the new date and `TERMS_SINCE` to when it goes live.
+4. Deploy the store, and publish the site right after.
+5. Email the same words and the start date to everyone with an account, from `hello@stayputgames.com`. Their addresses are in Clerk.
+
+Players see the question the next time they sign in, at most 7 days later, and on the account page. They can keep playing and saving if they don’t agree.
+
+Anything that uses what players made names the oldest version that allows it, and skips players whose `agreed` version in [saves.js](convex/saves.js) is older. `MAY_LOOK` does that for `browse`.
 
 ### Run accounts locally
 
