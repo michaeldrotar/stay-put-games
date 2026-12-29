@@ -1,4 +1,6 @@
 // Who is signed in, and asking the save store as them. Clerk only loads when someone signs in or already has.
+import { TERMS, TERMS_SINCE } from './terms.js'
+
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
 const CLERK = LOCAL ? 'usable-bengal-4902.clerk.accounts.dev' : 'clerk.stayputgames.com'
 const STORE = LOCAL ? 'http://127.0.0.1:3230' : 'https://disciplined-loris-630.convex.cloud'
@@ -41,11 +43,11 @@ async function load() {
   return window.Clerk
 }
 const code = { title: 'Check your email', subtitle: 'Enter the code we sent to' }
-const agree = {
+const consent = {
   continue: { title: 'One last thing', subtitle: 'Read what you agree to, then you’re in.' },
   checkbox: { label__termsOfServiceAndPrivacyPolicy: 'I agree to the {{ termsOfServiceLink || link("terms of use") }} and the {{ privacyPolicyLink || link("privacy page") }}' },
 }
-const localization = { signIn: { emailCode: code }, signUp: { emailCode: code, legalConsent: agree } }
+const localization = { signIn: { emailCode: code }, signUp: { emailCode: code, legalConsent: consent } }
 
 let session
 export const openSession = () => session ??= load().catch(error => { session = undefined; throw error })
@@ -73,7 +75,7 @@ export async function signIn() {
   clerk.openSignIn({ withSignUp: true, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href })
 }
 
-const QUERIES = ['pull', 'all', 'read', 'browse']
+const QUERIES = ['pull', 'all', 'read', 'browse', 'agreement']
 // Browsers let a small `keepalive` request finish after the page closes.
 const MAX_KEEPALIVE = 60_000
 
@@ -89,4 +91,13 @@ export async function store(name, args = {}, leaving = false, known) {
   const answer = await response.json()
   if (answer.status !== 'success') throw Object.assign(new Error(answer.errorData ?? 'The save store could not answer.'), { refused: answer.errorData })
   return answer.value
+}
+
+export const agree = () => store('agree', { version: TERMS })
+// Whether the person who is signed in still has to agree to the terms.
+export async function mustAgree() {
+  if (await store('agreement') >= TERMS) return false
+  if (!(window.Clerk.user.legalAcceptedAt >= TERMS_SINCE)) return true
+  await agree()
+  return false
 }

@@ -155,6 +155,14 @@ Nobody loses progress:
 
 The store keeps the last 10 replaced versions of each save, and one earlier copy from each of the last 3 days it changed.
 
+### Change the terms
+
+People agree to the [terms of use](public/terms/index.html) and the [privacy page](public/privacy/index.html) together. The store keeps which version each player agreed to, and when. A version is named after its date.
+
+- **Small changes**, such as clearer words, only change the date on the page.
+- **A change that needs a new yes** also changes [terms.js](public/account/terms.js): `TERMS` is the new date, and `TERMS_SINCE` is when it goes live. Deploy the store together with the site. Players are asked on [the sign-in page](public/sign-in/index.html) the next time they sign in, at most 7 days later, and on the account page. They can keep playing and saving if they don’t agree.
+- **Anything that uses what players made** has to name the oldest version that allows it, and skip players whose `agreed` version in [saves.js](convex/saves.js) is older. `MAY_LOOK` does that for `browse`.
+
 ### Run accounts locally
 
 ```sh
@@ -170,7 +178,7 @@ On `localhost`, sign-in uses Clerk's development copy. Use any address like `nam
 
 The live store needs two settings: `CLERK_JWT_ISSUER_DOMAIN`, which is `https://clerk.stayputgames.com`, and `CLERK_WEBHOOK_SIGNING_SECRET`, from a [Clerk webhook](https://dashboard.clerk.com/~/webhooks) for `user.deleted` that points to `/clerk-events` at the store's HTTP actions address. That deletes the saves of an account that is deleted anywhere.
 
-[Riftwright’s `/best`](https://riftwright.stayputgames.com/best) shows the owner the best mechs in players’ saves, through `browse` in [saves.js](convex/saves.js). It needs a third setting, `OWNER_ID`, the ID that Clerk gave the owner’s account. Without it, nobody gets in. It leaves out accounts from before sign-up asked people to agree to the terms.
+[Riftwright’s `/best`](https://riftwright.stayputgames.com/best) shows the owner the best mechs in players’ saves, through `browse` in [saves.js](convex/saves.js). It needs a third setting, `OWNER_ID`, the ID that Clerk gave the owner’s account. Without it, nobody gets in. It leaves out players who haven’t agreed to a version of the terms that allows it.
 
 ## Relay passes
 

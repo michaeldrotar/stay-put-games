@@ -6,6 +6,7 @@ import { convexTest } from 'convex-test'
 import { chromium } from 'playwright'
 import { api } from '../convex/_generated/api.js'
 import schema from '../convex/schema.js'
+import { TERMS } from '../public/account/terms.js'
 
 const modules = { '../convex/_generated/api.js': () => import('../convex/_generated/api.js'), '../convex/saves.js': () => import('../convex/saves.js') }
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
@@ -15,7 +16,8 @@ const GAME = `<!DOCTYPE html><html lang="en"><title>A game</title><meta name="vi
 <stay-put-header role="navigation" aria-label="Stay Put Games"><a href="http://localhost/">Stay Put Games</a><button type="button" slot="menu" onclick="document.title = 'Pressed'">Change player name</button></stay-put-header><main><h1>Hello</h1></main></html>`
 
 // The page with the real store behind it, and a stand-in for Clerk that signs in at once and remembers it in a cookie, as Clerk does.
-async function open(t, { signedIn = true } = {}) {
+// `joined` is when they made their account and agreed to the terms there.
+async function open(t, { signedIn = true, joined = '2027-01-01' } = {}) {
   const ada = convexTest(schema, modules).withIdentity({ subject: 'ada' })
   const browser = await chromium.launch()
   t.after(() => browser.close())
@@ -25,7 +27,7 @@ async function open(t, { signedIn = true } = {}) {
     const { hostname, port, pathname } = new URL(request.url())
     if (hostname.endsWith('clerk.accounts.dev')) return route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: pathname.includes('clerk-js') ? `
       const listeners = [], set = user => { document.cookie = '__client_uat=' + (user ? 1 : 0) + ';path=/'; Clerk.user = user; Clerk.session = user && { getToken: async () => 'pass' }; listeners.forEach(tell => tell()) }
-      const ada = { id: 'ada', primaryEmailAddress: { emailAddress: 'ada@example.com' }, delete: async () => set(null) }
+      const ada = { id: 'ada', legalAcceptedAt: ${joined && `new Date('${joined}')`}, primaryEmailAddress: { emailAddress: 'ada@example.com' }, delete: async () => set(null) }
       window.Clerk = { user: null, session: null, load: async () => { if (/__client_uat=1/.test(document.cookie)) set(ada) }, addListener: tell => listeners.push(tell), mountSignIn: form => { const go = document.createElement('button'); go.textContent = 'Continue'; go.onclick = () => set(ada); form.append(go) }, signOut: async then => { set(null); then() } }` : '' })
     if (port === '3230') {
       if (request.method() === 'OPTIONS') return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
@@ -134,6 +136,43 @@ test('signing in from a game’s strip comes back to the game', async t => {
   await page.getByRole('button', { name: 'Sign out' }).click()
   await enter.waitFor()
   assert.ok(await who.isHidden())
+})
+
+test('whoever has not agreed to the current terms is asked when they sign in', async t => {
+  const { page, ada, accessible } = await open(t, { signedIn: false, joined: null }), game = 'http://localhost:7000/maps'
+  const signIn = async () => {
+    await page.goto(`http://localhost/sign-in?back=${encodeURIComponent(game)}`)
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('heading', { name: 'Do you agree to our terms?' }).waitFor()
+  }
+  await signIn()
+  await accessible('asking to agree')
+  await page.getByRole('link', { name: 'Not now' }).click()
+  await page.waitForURL(game)
+  assert.equal(await ada.query(api.saves.agreement, {}), null)
+
+  await page.context().clearCookies()
+  await signIn()
+  await page.getByRole('button', { name: 'I agree' }).click()
+  await page.waitForURL(game)
+  assert.equal(await ada.query(api.saves.agreement, {}), TERMS)
+})
+
+test('agreeing while making an account counts, unless the terms are newer', async t => {
+  for (const [joined, version] of [['2027-01-01', TERMS], ['2026-12-01', null]]) {
+    const { page, ada, start, accessible } = await open(t, { joined }), ask = page.getByRole('button', { name: 'I agree' })
+    await start()
+    await page.getByText('Nothing yet.').waitFor()
+    if (version) { await page.waitForTimeout(300); assert.ok(await ask.isHidden()) }
+    else await ask.waitFor()
+    assert.equal(await ada.query(api.saves.agreement, {}), version)
+    if (version) continue
+    await accessible('asking on the account page')
+    await ask.click()
+    await page.getByText('Thanks!').waitFor()
+    assert.ok(await ask.isHidden())
+    assert.equal(await ada.query(api.saves.agreement, {}), TERMS)
+  }
 })
 
 test('sign-in never sends people to someone else’s site', async t => {

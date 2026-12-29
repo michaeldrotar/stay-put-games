@@ -1,6 +1,6 @@
 // The account page: who is signed in, and what their games keep online.
 import { GAMES } from './games.js'
-import { available, followUser, freshPass, openSession, signIn, store } from './session.js'
+import { agree, available, followUser, freshPass, mustAgree, openSession, signIn, store } from './session.js'
 
 const $ = id => document.getElementById(id)
 const say = text => { $('status').textContent = text }
@@ -105,9 +105,16 @@ else followUser(async user => {
   const clerk = await openSession()
   $('who').textContent = `Signed in as ${clerk.user.primaryEmailAddress?.emailAddress ?? clerk.user.fullName}.`
   await list().catch(() => say('Your saves could not be loaded. Reload the page to try again.'))
+  $('terms').hidden = !await mustAgree().catch(() => false)
 }).catch(failed)
 
 $('sign-in').onclick = () => signIn().catch(failed)
 $('sign-out').onclick = async () => (await openSession()).signOut(() => say('You’re signed out.')).catch(failed)
 $('profile').onclick = async () => (await openSession()).openUserProfile()
 $('delete').onclick = removeAccount
+$('agree').onclick = async () => {
+  try { await agree() } catch (error) { return say(error.refused ?? 'That didn’t work. Check your connection and try again.') }
+  $('terms').hidden = true
+  $('saves-title').focus()
+  say('Thanks! You agreed to our terms.')
+}
