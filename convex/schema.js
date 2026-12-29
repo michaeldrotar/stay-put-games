@@ -15,4 +15,7 @@ export default defineSchema({
   // What a save replaced. `earlier` copies are routine. `replaced` ones hold progress that a player chose against, erased or restored over.
   copies: defineTable({ ...save, data: v.string(), why: v.union(v.literal('earlier'), v.literal('replaced')) })
     .index('by_user_game_slot_why', ['user', 'game', 'slot', 'why']),
+  // Which version of the terms each player agreed to, and when. One row for each version.
+  agreements: defineTable({ user: v.string(), version: v.string(), agreedAt: v.number() })
+    .index('by_user_version', ['user', 'version']),
 })

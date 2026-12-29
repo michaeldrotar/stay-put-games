@@ -5,13 +5,14 @@ import { Webhook } from 'standardwebhooks'
 import { api } from '../convex/_generated/api.js'
 import schema from '../convex/schema.js'
 import { createSync } from '../public/account/sync.js'
+import { TERMS } from '../public/account/terms.js'
 
 const modules = {
   '../convex/_generated/api.js': () => import('../convex/_generated/api.js'),
   '../convex/saves.js': () => import('../convex/saves.js'),
   '../convex/http.js': () => import('../convex/http.js'),
 }
-const QUERIES = ['pull', 'all', 'read', 'browse']
+const QUERIES = ['pull', 'all', 'read', 'browse', 'agreement']
 const refuses = (promise, message) => assert.rejects(promise, error => message.test(String(error.data ?? error.message)))
 
 // The real store, and devices that play a game whose save is a list of what its player did.
@@ -321,18 +322,11 @@ test('no progress is ever lost, whatever order things happen in', async () => {
   }
 })
 
-// The ID that Clerk gives an account made at that time.
-function idFrom(time, n = 0) {
-  let bits = (BigInt(Date.parse(time) / 1000 - 1.4e9) << 128n) + BigInt(n), id = ''
-  for (let i = 0; i < 27; i++, bits /= 62n) id = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'[Number(bits % 62n)] + id
-  return `user_${id}`
-}
-
 test('only the site’s owner can look through saves, a few at a time, of players who agreed to the terms', async t => {
-  const { as } = setUp(), owner = idFrom('2026-03-01T12:00:00Z'), save = { game: 'riftwright', slot: '1', version: 1, note: '', base: 0 }
-  const players = Array.from({ length: 45 }, (_, i) => idFrom('2026-12-29T12:00:00Z', i))
-  const older = Array.from({ length: 25 }, (_, i) => idFrom('2026-12-28T23:00:00Z', i))
-  for (const user of [owner, ...older, ...players, 'someone']) await as(user)('push', { ...save, data: user })
+  const { as } = setUp(), owner = 'owner', save = { game: 'riftwright', slot: '1', version: 1, note: '', base: 0 }
+  const players = Array.from({ length: 45 }, (_, i) => `player ${i}`), others = Array.from({ length: 25 }, (_, i) => `other ${i}`)
+  for (const user of [owner, ...others, ...players]) await as(user)('push', { ...save, data: user })
+  for (const user of players) await as(user)('agree', { version: TERMS })
   await as(players[0])('erase', { game: 'riftwright', slot: '1', base: 1 })
   const first = { game: 'riftwright', cursor: null }
   await refuses(as(owner)('browse', first), /owner/)
@@ -348,4 +342,16 @@ test('only the site’s owner can look through saves, a few at a time, of player
     cursor = next
   }
   assert.deepEqual(seen.sort(), [owner, ...players.slice(1)].sort())
+})
+
+test('the account knows which terms its player agreed to, and only takes the current ones', async () => {
+  const { as } = setUp()
+  assert.equal(await as('ada')('agreement'), null)
+  await refuses(as('ada')('agree', { version: '2020-01-01' }), /changed/)
+  await as('ada')('agree', { version: TERMS })
+  await as('ada')('agree', { version: TERMS })
+  assert.equal(await as('ada')('agreement'), TERMS)
+  assert.equal(await as('ben')('agreement'), null)
+  await as('ada')('removeAll')
+  assert.equal(await as('ada')('agreement'), null)
 })

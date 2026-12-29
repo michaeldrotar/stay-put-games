@@ -2,6 +2,7 @@ import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import { internalMutation, mutation, query } from './_generated/server.js'
 import { GAMES } from '../public/account/games.js'
+import { TERMS } from '../public/account/terms.js'
 
 const DAY = 86_400_000
 const MAX_DATA = 200_000
@@ -110,26 +111,36 @@ export const all = query({
   },
 })
 
-// Since then, nobody can make an account without agreeing to the terms, which say that we may look at saves. Older accounts never agreed.
-const TERMS_SINCE = Date.UTC(2026, 11, 28, 23, 37)
-const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
-// A Clerk ID is `user_` and a KSUID, which starts with when it was made: 160 bits in base 62, the first 32 of them the seconds since 1.4 billion.
-function agreed(user) {
-  const [, id] = /^user_([0-9A-Za-z]{27})$/.exec(user) ?? []
-  if (!id) return false
-  const bits = [...id].reduce((sum, digit) => sum * 62n + BigInt(DIGITS.indexOf(digit)), 0n)
-  return (Number(bits >> 128n) + 1.4e9) * 1000 >= TERMS_SINCE
-}
+// The newest version of the terms that a player agreed to, or null.
+const agreed = async (ctx, user) => (await ctx.db.query('agreements').withIndex('by_user_version', q => q.eq('user', user)).order('desc').first())?.version ?? null
+
+export const agreement = query({
+  args: {},
+  handler: async ctx => agreed(ctx, await me(ctx)),
+})
+
+export const agree = mutation({
+  args: { version: v.string() },
+  handler: async (ctx, { version }) => {
+    const user = await me(ctx)
+    if (version !== TERMS) fail('The terms have changed. Reload the page to see the new ones.')
+    if (await agreed(ctx, user) !== version) await ctx.db.insert('agreements', { user, version, agreedAt: Date.now() })
+  },
+})
+
+// The oldest version of the terms that says we may look at saves.
+const MAY_LOOK = '2026-12-28'
 
 // Every player's saves of one game, a few at a time, for the site's owner. OWNER_ID holds the ID that Clerk gave their account, and nobody else gets an answer.
-// It leaves out whose they are, and the saves of players who never agreed to the terms.
+// It leaves out whose they are, and the saves of players who haven’t agreed to that.
 export const browse = query({
   args: { game: v.string(), cursor: v.union(v.string(), v.null()) },
   handler: async (ctx, { game, cursor }) => {
     const owner = process.env.OWNER_ID
     if (!owner || await me(ctx) !== owner) fail('Only the site’s owner can see this.')
     const { page, isDone, continueCursor } = await ctx.db.query('saves').withIndex('by_game', q => q.eq('game', game)).paginate({ cursor, numItems: 20 })
-    return { saves: page.filter(({ user, data }) => data !== undefined && (user === owner || agreed(user))).map(({ data, savedAt }) => ({ data, savedAt })), next: isDone ? null : continueCursor }
+    const may = await Promise.all(page.map(async ({ user }) => user === owner || await agreed(ctx, user) >= MAY_LOOK))
+    return { saves: page.filter(({ data }, i) => data !== undefined && may[i]).map(({ data, savedAt }) => ({ data, savedAt })), next: isDone ? null : continueCursor }
   },
 })
 
@@ -167,6 +178,7 @@ export const remove = mutation({
 })
 
 async function wipe(ctx, user) {
+  for (const row of await ctx.db.query('agreements').withIndex('by_user_version', q => q.eq('user', user)).collect()) await ctx.db.delete('agreements', row._id)
   for (const table of ['saves', 'copies']) for (const row of await rows(ctx, table, user).collect()) await ctx.db.delete(table, row._id)
 }
 

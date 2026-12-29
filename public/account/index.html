@@ -63,7 +63,12 @@ dialog h2 { margin: 0 }
 <section id="player" hidden>
 <p id="who"></p>
 <div class="row"><button type="button" id="sign-out">Sign out</button><button type="button" class="quiet" id="profile">Change sign-in details</button></div>
-<h2>Saves</h2>
+<div id="terms" hidden>
+<h2>Do you agree to our terms?</h2>
+<p>Please read the <a href="/terms">terms of use</a> and the <a href="/privacy">privacy page</a>. They say we can see, use and show everything saved in your account. Your games and saves work either way.</p>
+<div class="row"><button type="button" id="agree">I agree</button></div>
+</div>
+<h2 id="saves-title" tabindex="-1">Saves</h2>
 <div id="saves"></div>
 <h2>Margin of Error</h2>
 <p>Your maps, lists and replays are in <a href="https://marginoferror.stayputgames.com/editor">Margin of Error</a>, with the same sign-in.</p>

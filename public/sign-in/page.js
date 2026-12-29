@@ -1,5 +1,5 @@
-// The sign-in page. It sends people back to the page they came from.
-import { ACCOUNT_PAGE, available, followUser, openSession, wayBack } from '../account/session.js'
+// The sign-in page. It asks people to agree to new terms, and sends them back to the page they came from.
+import { ACCOUNT_PAGE, agree, available, followUser, mustAgree, openSession, wayBack } from '../account/session.js'
 
 const $ = id => document.getElementById(id)
 const back = wayBack() ?? ACCOUNT_PAGE
@@ -17,13 +17,30 @@ const appearance = {
   },
 }
 
+const goBack = () => location.replace(back)
+async function arrive() {
+  // Nobody waits long for this. It asks again the next time they sign in.
+  const slow = new Promise(resolve => setTimeout(resolve, 4000))
+  if (!await Promise.race([mustAgree(), slow]).catch(() => false)) return goBack()
+  $('form').hidden = $('lead').hidden = true
+  $('terms').hidden = false
+  document.querySelector('h1').textContent = 'Do you agree to our terms?'
+  document.querySelector('h1').focus()
+}
+$('agree').onclick = async () => {
+  try { await agree() } catch (error) { return void ($('problem').textContent = error.refused ?? 'That didn’t work. Check your connection and try again.') }
+  goBack()
+}
+
 if (wayBack()) $('back').href = back
 if (!available) $('status').textContent = 'Accounts aren’t open yet.'
 else try {
-  let signedIn = false
-  await followUser(user => { if (user) { signedIn = true; location.replace(back) } })
-  if (!signedIn) (await openSession()).mountSignIn($('form'), {
+  let arrived
+  await followUser(user => { if (user) arrived ??= arrive() })
+  // Clerk comes back to this page first, so that it can ask.
+  const here = location.href.split('#')[0]
+  if (!arrived) (await openSession()).mountSignIn($('form'), {
     withSignUp: true, routing: 'hash', appearance,
-    forceRedirectUrl: back, signUpForceRedirectUrl: back,
+    forceRedirectUrl: here, signUpForceRedirectUrl: here,
   })
 } catch { $('status').textContent = 'Sign-in could not load. Reload the page to try again.' }

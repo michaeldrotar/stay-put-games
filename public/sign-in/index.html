@@ -28,6 +28,12 @@ p { margin: 10px 0 0; text-wrap: balance }
 #form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; overflow-wrap: anywhere; min-height: 296px; margin-top: 24px }
 /* The page has its own heading. */
 :is(.cl-signIn-start, .cl-signUp-start) .cl-header { display: none }
+h1:focus { outline: none }
+button#agree { width: 100%; min-height: 48px; margin-top: 24px; border: 0; border-radius: 4px; background: var(--night); color: #f4efe4; font: 800 17px/1.1 system-ui, sans-serif; cursor: pointer; transition: transform .1s }
+button#agree:active { transform: scale(.94) }
+button#agree:focus-visible { outline: 3px solid; outline-offset: 4px }
+@media (prefers-reduced-motion: reduce) { button#agree { transition: none } }
+@media (forced-colors: active) { button#agree { border: 1px solid } }
 .note { font-size: 14px }
 #back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px }
 </style>
@@ -35,9 +41,14 @@ p { margin: 10px 0 0; text-wrap: balance }
 <body>
 <header><a class="studio" href="/"><img src="/brand/stay-put-games.svg" width="1206" height="1168.5" alt=""><span class="hidden">Stay Put Games</span></a></header>
 <main>
-<h1>Sign in or create an account</h1>
-<p>One account for every Stay Put Games game.</p>
+<h1 tabindex="-1">Sign in or create an account</h1>
+<p id="lead">One account for every Stay Put Games game.</p>
 <div id="form"><p id="status" role="status"></p></div>
+<div id="terms" hidden>
+<p>Please read the <a href="/terms">terms of use</a> and the <a href="/privacy">privacy page</a>. Your games and saves work either way.</p>
+<button type="button" id="agree">I agree</button>
+<p id="problem" role="status"></p>
+</div>
 <p class="note">We can see, use and show everything saved in your account. <a href="/terms#yours">Terms</a></p>
 <a id="back" href="/">Not now</a>
 </main>
