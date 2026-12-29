@@ -48,7 +48,7 @@ It covers the page, plays for 8 seconds, ends on white (`#fffaf0`) and fades awa
    <stay-put-header role="navigation" aria-label="Stay Put Games"><a href="https://www.stayputgames.com/">Stay Put Games</a></stay-put-header>
    ```
 
-3. If the game has accounts, load [header.js](public/header/header.js) too. It adds Sign in at the right of the strip, or the player's name with a menu for their account:
+3. Load [header.js](public/header/header.js) too, even if the game keeps nothing in an account, so that the strip stays the same everywhere. It adds Sign in at the right of the strip, or the player's name with a menu for their account:
 
    ```html
    <script async type="module" src="https://www.stayputgames.com/header/header.js"></script>
