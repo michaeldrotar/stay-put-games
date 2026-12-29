@@ -58,6 +58,68 @@ It covers the page, plays for 8 seconds, ends on white (`#fffaf0`) and fades awa
 
 It is 32 pixels high, so take that off anything as tall as the window, and add it to the `top` of anything else that sticks. Leave it off `/play` and other pages where the game is on, and off kids' games.
 
+## Type with a controller
+
+[keyboard.js](public/keyboard/keyboard.js) is an on-screen keyboard for people who play with a controller. It types into the game's own text field, so the field's limits and `input` events work as usual.
+
+```js
+let keyboard, typing = false
+addEventListener('gamepadconnected', () => {
+  keyboard ??= import('https://www.stayputgames.com/keyboard/keyboard.js').catch(() => null)
+})
+
+// Call this when a controller presses a text field.
+async function type(field) {
+  typing = true
+  const done = await (await keyboard)?.openKeyboard(field)
+  typing = false
+  if (done) field.form.requestSubmit()
+}
+```
+
+- **Only one reads the controller:** the game doesn't while `typing` is true. The promise resolves once the keyboard has closed and every button is up, so the press that closed it does nothing in the game.
+- **What it gives:** `true` for Done. `false` if it closed any other way, or didn't open because no controller is connected. What was typed stays in the field either way.
+- **It closes by itself** when someone types on a real keyboard, presses something outside it, or disconnects the controller, and when the field goes away.
+
+There are four layouts. Each always looks the same, on every screen:
+
+| Layout | Keys |
+| --- | --- |
+| Digits | 0 to 9 |
+| Letters | Letters and Space |
+| Text | Letters, digits, symbols and Space |
+| Email | Letters, digits and `@ . _ - +` |
+
+A field gets the smallest one that has everything it takes, which its own attributes say:
+
+| Attribute | What it does |
+| --- | --- |
+| `inputmode="numeric"`, or `type="number"` or `"tel"` | Digits |
+| `type="email"` or `inputmode="email"` | Email |
+| `pattern="[A-Z]{5}"` | Letters or text, or digits if it takes nothing else. Keys that the field doesn't take stay in their place, but are dimmed and do nothing. The pattern has to be one pair of brackets, with or without a count. |
+| `autocapitalize="characters"` | Letters are always capitals. They are too if the pattern has no small ones. |
+| `enterkeyhint` | Names the Done key: `go`, `search`, `send` or `next` |
+
+Without any of them, a field gets text. Shift stays on until it's pressed again. It gives capitals, and the symbols that are small in the corner of a key.
+
+It has letters without accents, and always types at the end of the field. Its title is the field's label.
+
+To make it look like the game, set any of these in the game's CSS:
+
+```css
+stay-put-keyboard {
+  --keyboard-font: system-ui; --keyboard-radius: 4px;
+  --keyboard-background: #f4efe4; --keyboard-color: #15171c;
+  --keyboard-key: #fff; --keyboard-line: transparent;
+  --keyboard-focus: #15171c; --keyboard-focus-color: #f4efe4; /* the chosen key */
+}
+stay-put-keyboard::part(key):focus { /* anything else */ }
+```
+
+Its parts are `panel`, `label`, `text`, `key`, `second` for the small symbols, and `hint`. The keys with words are also `action`, and `shift`, `space`, `delete`, `done` or `close`. A key that the field doesn't take is also `disabled`.
+
+[`/admin/workbench/keyboard`](public/admin/workbench/keyboard/index.html) has a field for each layout and two looks, and can pretend that there is a controller.
+
 ## Change the intro
 
 Everything is drawn and synthesized in code:
