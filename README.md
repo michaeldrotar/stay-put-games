@@ -170,6 +170,8 @@ On `localhost`, sign-in uses Clerk's development copy. Use any address like `nam
 
 The live store needs two settings: `CLERK_JWT_ISSUER_DOMAIN`, which is `https://clerk.stayputgames.com`, and `CLERK_WEBHOOK_SIGNING_SECRET`, from a [Clerk webhook](https://dashboard.clerk.com/~/webhooks) for `user.deleted` that points to `/clerk-events` at the store's HTTP actions address. That deletes the saves of an account that is deleted anywhere.
 
+[Riftwright’s `/best`](https://riftwright.stayputgames.com/best) shows the owner the best mechs in players’ saves, through `browse` in [saves.js](convex/saves.js). It needs a third setting, `OWNER_ID`, the ID that Clerk gave the owner’s account. Without it, nobody gets in. It leaves out accounts from before sign-up asked people to agree to the terms.
+
 ## Relay passes
 
 [api/ice.js](api/ice.js) lets a game's online match use Cloudflare's relay when the players' browsers can't reach each other. It's the only place that gives out passes. Cloudflare charges after 1,000 GB a month and doesn't stop by itself, so passes stop at 800 GB, counted across every game, until the next month. The count is checked about once an hour, and a pass lasts an hour. Without a pass, players connect directly or through the game's own server.

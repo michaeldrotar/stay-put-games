@@ -110,6 +110,29 @@ export const all = query({
   },
 })
 
+// Since then, nobody can make an account without agreeing to the terms, which say that we may look at saves. Older accounts never agreed.
+const TERMS_SINCE = Date.UTC(2026, 11, 28, 23, 37)
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+// A Clerk ID is `user_` and a KSUID, which starts with when it was made: 160 bits in base 62, the first 32 of them the seconds since 1.4 billion.
+function agreed(user) {
+  const [, id] = /^user_([0-9A-Za-z]{27})$/.exec(user) ?? []
+  if (!id) return false
+  const bits = [...id].reduce((sum, digit) => sum * 62n + BigInt(DIGITS.indexOf(digit)), 0n)
+  return (Number(bits >> 128n) + 1.4e9) * 1000 >= TERMS_SINCE
+}
+
+// Every player's saves of one game, a few at a time, for the site's owner. OWNER_ID holds the ID that Clerk gave their account, and nobody else gets an answer.
+// It leaves out whose they are, and the saves of players who never agreed to the terms.
+export const browse = query({
+  args: { game: v.string(), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { game, cursor }) => {
+    const owner = process.env.OWNER_ID
+    if (!owner || await me(ctx) !== owner) fail('Only the site’s owner can see this.')
+    const { page, isDone, continueCursor } = await ctx.db.query('saves').withIndex('by_game', q => q.eq('game', game)).paginate({ cursor, numItems: 20 })
+    return { saves: page.filter(({ user, data }) => data !== undefined && (user === owner || agreed(user))).map(({ data, savedAt }) => ({ data, savedAt })), next: isDone ? null : continueCursor }
+  },
+})
+
 const either = v.union(v.id('saves'), v.id('copies'))
 async function mine(ctx, id) {
   const user = await me(ctx), table = ctx.db.normalizeId('saves', id) ? 'saves' : 'copies', row = await ctx.db.get(table, id)
