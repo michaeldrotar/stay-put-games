@@ -65,7 +65,13 @@ export async function followUser(onUser) {
   update()
 }
 
-export const signIn = async () => location.assign(signInPage(location.href))
+// The live sign-in page can't sign anyone in to a game that runs on this computer, so there it's Clerk's own window.
+export const hasPage = !LOCAL || OURS[0].test(new URL(SIGN_IN).origin)
+export async function signIn() {
+  if (hasPage) return location.assign(signInPage(location.href))
+  const clerk = await openSession()
+  clerk.openSignIn({ withSignUp: true, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href })
+}
 
 const QUERIES = ['pull', 'all', 'read']
 // Browsers let a small `keepalive` request finish after the page closes.

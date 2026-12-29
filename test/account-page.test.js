@@ -10,9 +10,9 @@ import schema from '../convex/schema.js'
 const modules = { '../convex/_generated/api.js': () => import('../convex/_generated/api.js'), '../convex/saves.js': () => import('../convex/saves.js') }
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const TYPES = { html: 'text/html', js: 'text/javascript', svg: 'image/svg+xml', css: 'text/css' }
-const GAME = `<!DOCTYPE html><html lang="en"><title>A game</title><meta name="viewport" content="width=device-width"><style>body { margin: 0 }</style>
+const GAME = `<!DOCTYPE html><html lang="en"><title>A game</title><meta name="viewport" content="width=device-width"><style>body { margin: 0 } main button, button { color: red; font: 40px serif; min-height: 90px; background: lime }</style>
 <link rel="stylesheet" href="http://localhost/header/header.css"><script async type="module" src="http://localhost/header/header.js"></script>
-<stay-put-header role="navigation" aria-label="Stay Put Games"><a href="http://localhost/">Stay Put Games</a></stay-put-header><main><h1>Hello</h1></main></html>`
+<stay-put-header role="navigation" aria-label="Stay Put Games"><a href="http://localhost/">Stay Put Games</a><button type="button" slot="menu" onclick="document.title = 'Pressed'">Change player name</button></stay-put-header><main><h1>Hello</h1></main></html>`
 
 // The page with the real store behind it, and a stand-in for Clerk that signs in at once and remembers it in a cookie, as Clerk does.
 async function open(t, { signedIn = true } = {}) {
@@ -100,9 +100,15 @@ test('deleting the account deletes its saves', async t => {
 
 test('signing in from a game’s strip comes back to the game', async t => {
   const { page, accessible } = await open(t, { signedIn: false }), game = 'http://localhost:7000/maps?by=ada'
+  const studio = () => page.screenshot({ clip: { x: 0, y: 0, width: 150, height: 32 } })
+  await page.route('**/header.js', route => route.abort())
+  await page.goto(game)
+  const before = await studio()
+  await page.unroute('**/header.js')
   await page.goto(game)
   const enter = page.getByRole('link', { name: 'Sign in' })
   await enter.waitFor()
+  assert.ok(before.equals(await studio()), 'the way to the studio looks the same with sign-in beside it')
   await accessible('signed out of the strip')
   await enter.click()
   await page.getByRole('button', { name: 'Continue' }).waitFor()
@@ -114,7 +120,16 @@ test('signing in from a game’s strip comes back to the game', async t => {
   const who = page.getByRole('button', { name: 'Account' })
   await who.click()
   await page.getByText('ada@example.com').waitFor()
+  const own = page.getByRole('button', { name: 'Change player name' })
+  assert.ok(await own.isVisible())
   await accessible('menu')
+  // The game's own item looks like the others, whatever its styles are, and closes the menu.
+  const looks = button => button.evaluate(it => { const { color, fontSize, fontWeight, paddingLeft, minHeight, backgroundColor } = getComputedStyle(it); return { color, fontSize, fontWeight, paddingLeft, minHeight, backgroundColor } })
+  assert.deepEqual(await looks(own), await looks(page.getByRole('button', { name: 'Sign out' })))
+  await own.click()
+  assert.ok(await own.isHidden())
+  assert.equal(await page.title(), 'Pressed')
+  await who.click()
   assert.equal(await page.getByRole('link', { name: 'Your account' }).getAttribute('href'), 'http://localhost/account')
   await page.getByRole('button', { name: 'Sign out' }).click()
   await enter.waitFor()
