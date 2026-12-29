@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
 <title>Workbench · Stay Put Games</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/admin/admin.css">
 <style>
 * { box-sizing: border-box }
 body { margin: 0; padding: 24px clamp(16px, 4vw, 48px) 64px; background: #15171c; color: #f4efe4; font: 16px/1.45 system-ui, sans-serif }
@@ -50,9 +50,10 @@ canvas { display: block; cursor: pointer }
 </style>
 </head>
 <body>
-<main>
+<main data-admin hidden>
+<p><a href="/admin">Admin</a></p>
 <h1>Workbench</h1>
-<p class="note">For judging the logo and the intro. Nothing links here.</p>
+<p class="note">For judging the logo and the intro.</p>
 
 <h2>Intro</h2>
 <div class="screen" id="screen"><canvas id="picture" role="img" aria-label="The intro at the chosen frame"></canvas></div>
@@ -79,9 +80,12 @@ canvas { display: block; cursor: pointer }
 </main>
 
 <script type="module">
+import { admin } from '/admin/admin.js'
 import { LENGTH, GROW } from '/intro/cues.js'
 import { follow, start as playFrom } from '/intro/clock.js'
 import { draw } from '/intro/scene.js'
+
+await admin
 
 const FPS = 60
 const BLUR = 6 // drawings blended into each frame, the same as in the rendered videos
@@ -89,7 +93,7 @@ const SHAPES = { '': [1920, 1080], wide: [2340, 1080], tall: [1080, 2340] }
 const $ = id => document.getElementById(id)
 const picture = $('picture'), screen = $('screen'), options = $('options').elements
 const layer = document.createElement('canvas')
-const sounds = ['sound', 'sound-glow'].map(name => Object.assign(new Audio(`/workbench/${name}.m4a`), { preload: 'auto' }))
+const sounds = ['sound', 'sound-glow'].map(name => Object.assign(new Audio(`/admin/workbench/${name}.m4a`), { preload: 'auto' }))
 let frame = 0, playing = false, time = 0, last = 0
 
 const style = () => ({ flat: !options.logo.value, glow: options.light.value === 'glow' })

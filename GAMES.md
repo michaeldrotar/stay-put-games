@@ -7,6 +7,7 @@ What the games' sites share. A rule that only one game needs goes in that game's
 - **Accessibility:** homepages follow [this site's rules](AGENTS.md#accessibility).
 - **Accounts:** every game can be played without one, and saves in the browser. A Stay Put Games account is optional, shared by all the games except kids' games, and lets players keep their things online.
 - **Kids' games:** no accounts, public names, online play or chat. They save only on the device, and have their own privacy page and terms, like [Bellamy's](https://github.com/michaeldrotar/bellamys-big-adventure/blob/main/privacy.html).
+- **Admin:** anything that is only for admins goes under `/admin`, which [opens only for them](README.md#admin-pages) and stays out of search. Developer features, such as an address that previews a level, also [work only for them](README.md#admin-pages) or on `localhost`, and to anyone else they mean nothing. Kids' games have no accounts, so they have no admin page, and their developer features work only on `localhost`.
 - **Visit counts:** every site [counts visits](README.md#count-visits-and-play) without cookies. Never send anything that could identify a player.
 - **Online matches:** use the shared [relay passes](README.md#relay-passes), and work without one too. Never give a game a Cloudflare key of its own, because the relay costs money past its free amount.
 - **Publishing:** merging to `main` publishes nothing. Changes go out [overnight](README.md#publishing). Publish sooner only when asked to.

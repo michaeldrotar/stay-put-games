@@ -6,12 +6,12 @@ import { runInNewContext } from 'node:vm'
 const SCRIPT = readFileSync(new URL('../public/count.js', import.meta.url), 'utf8')
 
 /** Opens a page in a pretend browser and collects what it sends. */
-function open(address, { referrer = '', browser = {}, stored = {}, ids = {}, game = {} } = {}) {
+function open(address, { referrer = '', browser = {}, stored = {}, ids = {}, game = {}, cookie = '' } = {}) {
   const sent = [], listeners = {}, frames = []
   const listen = (type, listener) => (listeners[type] ??= []).push(listener)
   const url = new URL(address), storage = new Map(Object.entries(stored))
   let now = 1_800_000_000_000
-  const document = { referrer, hidden: false, addEventListener: listen, getElementById: id => ids[id] ?? null }
+  const document = { referrer, cookie, hidden: false, addEventListener: listen, getElementById: id => ids[id] ?? null }
   const window = {
     ...game, document, URL, URLSearchParams, Intl,
     location: { hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash, origin: url.origin },
@@ -67,7 +67,7 @@ test('coming back with the back button is another visit', () => {
 for (const [who, address, options] of [
   ['a local copy', 'http://localhost:3000/'],
   ['a preview site', 'https://parallax-git-test.vercel.app/play'],
-  ['a developer preview', `${GAME}?dev`],
+  ['a developer preview', `${GAME}?dev`, { cookie: '__client_uat=1800000000' }],
   ['an automated browser', GAME, { browser: { webdriver: true } }],
   ['a crawler', GAME, { browser: { userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' } }],
   ['Do Not Track', GAME, { browser: { doNotTrack: '1' } }],
@@ -78,6 +78,10 @@ for (const [who, address, options] of [
   page.play(20)
   page.hide()
   assert.deepEqual(page.sent, [])
+})
+
+test('asking for a preview without signing in is an ordinary visit', () => {
+  assert.equal(open(`${GAME}?dev`, { cookie: '__client_uat=0' }).sent.length, 1)
 })
 
 test('play time leaves out long pauses and time away', () => {

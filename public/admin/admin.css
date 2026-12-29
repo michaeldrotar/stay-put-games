@@ -1,0 +1,11 @@
+/* The list of what is under /admin, the same on every site. */
+.admin { margin: 0; background: #15171c; color: #f4efe4; font: 18px/1.5 system-ui, sans-serif }
+.admin main { box-sizing: border-box; max-width: 688px; margin: 0 auto; padding: clamp(32px, 6vw, 56px) 24px }
+.admin h1 { margin: 0; font-size: clamp(36px, 8vw, 56px); line-height: 1; font-weight: 900; letter-spacing: -.025em }
+.admin h1 + ul { margin-top: 24px }
+.admin h2 { margin: 40px 0 0; font-size: 24px; line-height: 1.2; font-weight: 900 }
+.admin ul { margin: 12px 0 0; padding: 0; list-style: none }
+.admin li { padding: 6px 0 14px; border-top: 1px solid #3a3d46 }
+.admin li p { margin: 0 }
+.admin main a { display: inline-flex; align-items: center; min-height: 44px; color: #ffc83d; font-weight: 700; text-underline-offset: 3px }
+.admin :focus-visible { outline: 3px solid #ffc83d; outline-offset: 4px }

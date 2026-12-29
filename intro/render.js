@@ -61,8 +61,8 @@ try {
   for (const [name, svg] of Object.entries(stills())) writeFileSync(out(`../${name}`), svg)
   await Promise.all([
     sound('home.m4a', { home: true }),
-    sound('../workbench/sound.m4a', {}),
-    sound('../workbench/sound-glow.m4a', { glow: true })
+    sound('../admin/workbench/sound.m4a', {}),
+    sound('../admin/workbench/sound-glow.m4a', { glow: true })
   ])
 
   if (process.argv[2] !== 'quick') {

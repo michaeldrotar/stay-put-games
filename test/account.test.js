@@ -12,14 +12,14 @@ const modules = {
   '../convex/saves.js': () => import('../convex/saves.js'),
   '../convex/http.js': () => import('../convex/http.js'),
 }
-const QUERIES = ['pull', 'all', 'read', 'browse', 'agreement']
+const QUERIES = ['pull', 'all', 'read', 'admin', 'browse', 'agreement']
 const refuses = (promise, message) => assert.rejects(promise, error => message.test(String(error.data ?? error.message)))
 
 // The real store, and devices that play a game whose save is a list of what its player did.
 function setUp() {
   const backend = convexTest(schema, modules)
-  const as = user => {
-    const player = backend.withIdentity({ subject: user })
+  const as = (user, roles) => {
+    const player = backend.withIdentity({ subject: user, roles })
     return (name, args = {}) => player[QUERIES.includes(name) ? 'query' : 'mutation'](api.saves[name], args)
   }
   function device({ version = 1, progress } = {}) {
@@ -322,21 +322,22 @@ test('no progress is ever lost, whatever order things happen in', async () => {
   }
 })
 
-test('only the site’s owner can look through saves, a few at a time, of players who agreed to the terms', async t => {
+test('only an admin can look through saves, a few at a time, of players who agreed to the terms', async () => {
   const { as } = setUp(), owner = 'owner', save = { game: 'riftwright', slot: '1', version: 1, note: '', base: 0 }
   const players = Array.from({ length: 45 }, (_, i) => `player ${i}`), others = Array.from({ length: 25 }, (_, i) => `other ${i}`)
   for (const user of [owner, ...others, ...players]) await as(user)('push', { ...save, data: user })
   for (const user of players) await as(user)('agree', { version: TERMS })
   await as(players[0])('erase', { game: 'riftwright', slot: '1', base: 1 })
   const first = { game: 'riftwright', cursor: null }
-  await refuses(as(owner)('browse', first), /owner/)
-  process.env.OWNER_ID = owner
-  t.after(() => { delete process.env.OWNER_ID })
-  await refuses(as(players[1])('browse', first), /owner/)
+  for (const roles of [undefined, ['moderator']]) {
+    await refuses(as(owner, roles)('browse', first), /admin/)
+    assert.equal(await as(owner, roles)('admin'), false)
+  }
+  assert.equal(await as(owner, ['admin'])('admin'), true)
 
   const seen = []
   for (let cursor = null, more = true; more; more = cursor !== null) {
-    const { saves, next } = await as(owner)('browse', { game: 'riftwright', cursor })
+    const { saves, next } = await as(owner, ['admin'])('browse', { game: 'riftwright', cursor })
     for (const save of saves) assert.deepEqual(Object.keys(save).sort(), ['data', 'savedAt'])
     seen.push(...saves.map(save => save.data))
     cursor = next

@@ -17,26 +17,26 @@ const GAME = `<!DOCTYPE html><html lang="en"><title>A game</title><meta name="vi
 
 // The page with the real store behind it, and a stand-in for Clerk that signs in at once and remembers it in a cookie, as Clerk does.
 // `joined` is when they made their account and agreed to the terms there.
-async function open(t, { signedIn = true, joined = '2027-01-01' } = {}) {
-  const ada = convexTest(schema, modules).withIdentity({ subject: 'ada' })
+async function open(t, { signedIn = true, joined = '2027-01-01', site = 'http://localhost', roles } = {}) {
+  const ada = convexTest(schema, modules).withIdentity({ subject: 'ada', roles })
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 320, height: 700 }, reducedMotion: 'reduce' })
-  if (signedIn) await page.context().addCookies([{ name: '__client_uat', value: '1', domain: 'localhost', path: '/' }])
+  if (signedIn) await page.context().addCookies([{ name: '__client_uat', value: '1', domain: new URL(site).hostname, path: '/' }])
   await page.route('**/*', async (route, request) => {
     const { hostname, port, pathname } = new URL(request.url())
-    if (hostname.endsWith('clerk.accounts.dev')) return route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: pathname.includes('clerk-js') ? `
+    if (/(^clerk\.stayputgames\.com|clerk\.accounts\.dev)$/.test(hostname)) return route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: pathname.includes('clerk-js') ? `
       const listeners = [], set = user => { document.cookie = '__client_uat=' + (user ? 1 : 0) + ';path=/'; Clerk.user = user; Clerk.session = user && { getToken: async () => 'pass' }; listeners.forEach(tell => tell()) }
       const ada = { id: 'ada', legalAcceptedAt: ${joined && `new Date('${joined}')`}, primaryEmailAddress: { emailAddress: 'ada@example.com' }, delete: async () => set(null) }
       window.Clerk = { user: null, session: null, load: async () => { if (/__client_uat=1/.test(document.cookie)) set(ada) }, addListener: tell => listeners.push(tell), mountSignIn: form => { const go = document.createElement('button'); go.textContent = 'Continue'; go.onclick = () => set(ada); form.append(go) }, signOut: async then => { set(null); then() } }` : '' })
-    if (port === '3230') {
+    if (port === '3230' || hostname.endsWith('.convex.cloud')) {
       if (request.method() === 'OPTIONS') return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
       const { path, args } = request.postDataJSON(), value = await ada[pathname.endsWith('query') ? 'query' : 'mutation'](api.saves[path.split(':')[1]], args)
       return route.fulfill({ json: { status: 'success', value }, headers: { 'access-control-allow-origin': '*' } })
     }
-    if (hostname !== 'localhost') return route.abort()
+    if (hostname !== new URL(site).hostname) return route.abort()
     if (port === '7000') return route.fulfill({ body: GAME, contentType: 'text/html; charset=utf-8' })
-    const file = /^\/(account|sign-in)$/.test(pathname) ? `${pathname}/index.html` : pathname
+    const file = /^\/(account|sign-in|admin|admin\/workbench)$/.test(pathname) ? `${pathname}/index.html` : pathname
     return route.fulfill({ body: await readFile(new URL(`../public${file}`, import.meta.url)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } })
   })
   const save = (slot, data, base = 0, extra = {}) => ada.mutation(api.saves.push, { game: 'riftwright', slot, data, version: 1, note: data, base, ...extra })
@@ -45,7 +45,7 @@ async function open(t, { signedIn = true, joined = '2027-01-01' } = {}) {
     assert.deepEqual((await page.evaluate(() => window.axe.run())).violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)]), [], state)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${state} fits`)
   }
-  return { page, ada, save, accessible, start: () => page.goto('http://localhost/account') }
+  return { page, ada, save, accessible, start: (path = '/account') => page.goto(`${site}${path}`) }
 }
 
 test('a guest can sign in and out', async t => {
@@ -181,4 +181,28 @@ test('sign-in never sends people to someone else’s site', async t => {
     await page.goto(`http://localhost/sign-in?back=${encodeURIComponent(back)}`)
     await page.waitForURL('http://localhost/account')
   }
+})
+
+test('the admin pages are only there for an admin, and on this computer', async t => {
+  const site = 'https://www.stayputgames.com', paths = ['/admin', '/admin/workbench']
+  const guest = await open(t, { signedIn: false, site }), player = await open(t, { site }), admin = await open(t, { site, roles: ['admin'] }), local = await open(t, { signedIn: false })
+  const nothing = async ({ page }) => {
+    await page.getByText('The page could not be found').waitFor()
+    assert.equal(await page.locator('body').innerText(), 'The page could not be found\n\nNOT_FOUND')
+    assert.equal(await page.title(), '')
+  }
+  for (const visitor of [guest, player]) for (const path of paths) {
+    await visitor.start(path)
+    await nothing(visitor)
+  }
+
+  for (const visitor of [local, admin]) {
+    await visitor.start('/admin')
+    await visitor.page.getByRole('heading', { name: 'Games' }).waitFor()
+    await visitor.accessible('open')
+    await visitor.start('/admin/workbench')
+    await visitor.page.getByText('Frame 0').waitFor()
+  }
+  await admin.page.evaluate(() => window.Clerk.signOut(() => {}))
+  await nothing(admin)
 })
