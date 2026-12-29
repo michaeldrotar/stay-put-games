@@ -54,6 +54,8 @@ It covers the page, plays for 8 seconds, ends on white (`#fffaf0`) and fades awa
    <script async type="module" src="https://www.stayputgames.com/header/header.js"></script>
    ```
 
+   A game can add its own links and buttons to that menu by putting them in the `<stay-put-header>` with `slot="menu"`, once it knows that someone is signed in.
+
 It is 32 pixels high, so take that off anything as tall as the window, and add it to the `top` of anything else that sticks. Leave it off `/play` and other pages where the game is on, and off kids' games.
 
 ## Change the intro

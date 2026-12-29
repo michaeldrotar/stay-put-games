@@ -25,18 +25,23 @@ button { margin: 0; border: 0; background: none; color: inherit; font: inherit; 
 .menu p { overflow: hidden; margin: 0; padding: 8px 12px; border-bottom: 1px solid #34373f; color: #b9b6ae; font-size: 13px; font-weight: 400; line-height: 1.4; text-overflow: ellipsis }
 .menu :is(a, button) { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; transition: transform .1s }
 .menu :is(a, button):active { transform: scale(.97) }
+/* What the game adds. Its own styles would win otherwise. */
+[name=menu]::slotted(*) { all: unset !important; display: flex !important; align-items: center !important; box-sizing: border-box !important; width: 100% !important; min-height: 44px !important; padding: 0 12px !important; cursor: pointer !important; transition: transform .1s !important }
+[name=menu]::slotted(:active) { transform: scale(.97) !important }
+[name=menu]::slotted(:focus-visible) { outline: 2px solid #ffc83d !important; outline-offset: -3px !important }
 
 @media (hover: hover) {
   .press:hover { color: #f4efe4 }
   .menu :is(a, button):hover { transform: translateX(3px) }
+  [name=menu]::slotted(:hover:not(:active)) { transform: translateX(3px) !important }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; transform: none !important } }
+@media (prefers-reduced-motion: reduce) { *, [name=menu]::slotted(*) { transition: none !important; transform: none !important } }
 </style>
 <slot></slot>
 <div>
 <a class="press" id="sign-in" hidden>Sign in</a>
 <button class="press" type="button" id="who" popovertarget="menu" hidden><span class="hidden">Account</span><span class="name"></span><span class="face" aria-hidden="true"></span></button>
-<div class="menu" id="menu" popover><p></p><a>Your account</a><button type="button">Sign out</button></div>
+<div class="menu" id="menu" popover><p></p><slot name="menu"></slot><a>Your account</a><button type="button">Sign out</button></div>
 </div>`
 
 const remember = player => { try { if (player) localStorage.setItem(KEY, JSON.stringify(player)); else localStorage.removeItem(KEY) } catch {} }
@@ -44,7 +49,7 @@ const remembered = () => { try { return JSON.parse(localStorage.getItem(KEY)) } 
 
 async function start(header) {
   // Without accounts, or if this can't load, the strip is only the way to the studio.
-  const { ACCOUNT_PAGE, available, followUser, maySignedIn, openSession, signInPage } = await session
+  const { ACCOUNT_PAGE, available, followUser, hasPage, maySignedIn, openSession, signIn, signInPage } = await session
   if (!available || !header.isConnected || header.shadowRoot) return
   const root = header.attachShadow({ mode: 'open' })
   root.innerHTML = HTML
@@ -65,6 +70,8 @@ async function start(header) {
   }
   $('.menu a').href = ACCOUNT_PAGE
   enter.href = signInPage(location.href)
+  enter.addEventListener('click', event => { if (!hasPage) { event.preventDefault(); signIn() } })
+  menu.addEventListener('click', event => { if (event.target.slot === 'menu') menu.hidePopover() })
   $('.menu button').addEventListener('click', async () => {
     await (await openSession()).signOut(() => {}) // Stays on this page.
     enter.focus()
