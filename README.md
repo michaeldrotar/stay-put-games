@@ -186,14 +186,14 @@ It needs these settings in Vercel, and gives out no passes without them:
 
 ## Email
 
-[Resend](https://resend.com) handles email for `hello@stayputgames.com` and `privacy@stayputgames.com`, and keeps a copy in its inboxes. Open it from the Resend integration in Vercel. When an email arrives, Resend calls [api/mail.js](api/mail.js), which forwards it to the owner's mailbox, addressed so that a reply comes from the studio's address. That also leaves a copy in the inbox, which it moves to the trash. The free plan covers 100 emails a day, and each forwarded one counts as four.
+[Resend](https://resend.com) handles email for `hello@stayputgames.com` and `privacy@stayputgames.com`, and keeps a copy in its inboxes. What’s written to any other address is forwarded too, from `other@stayputgames.com`, and answered from `hello@`. Open it from the Resend integration in Vercel. When an email arrives, Resend calls [api/mail.js](api/mail.js), which forwards it to the owner's mailbox, addressed so that a reply comes from the studio's address. That also leaves a copy in the inbox, which it moves to the trash. The free plan covers 100 emails a day, and each forwarded one counts as four.
 
 It needs these settings in Vercel, and forwards nothing without them:
 
 | Setting | What it is |
 | --- | --- |
 | `RESEND_API_KEY` | The key called "Forwarding on stayputgames.com" in Resend, with full access so it can read what arrived |
-| `RESEND_WEBHOOK_SECRET` | The signing secret of the `inbox.email.received` webhook in Resend |
+| `RESEND_WEBHOOK_SECRET` | The signing secret of the webhook in Resend, for `inbox.email.received` and `email.received` |
 | `MAIL_TO` | The mailbox to forward to |
 
 ## Workbench

@@ -6,11 +6,13 @@ import { POST } from '../api/mail.js'
 const secret = Buffer.from('a secret for the tests')
 Object.assign(process.env, { RESEND_API_KEY: 'key', RESEND_WEBHOOK_SECRET: `whsec_${secret.toString('base64')}`, MAIL_TO: 'owner@x.test' })
 
-const mail = { id: 'e1', from: 'Ada "A" L <ada@x.test>', reply_to: [] }
+const mail = { id: 'e1', from: 'Ada "A" L <ada@x.test>' }
 const received = (email = mail, folder = 'inbox') => ({ type: 'inbox.email.received', data: { inbox_id: 'i1', thread_id: 't1', email_id: 'e1', email, thread: { folder } } })
 
+const elsewhere = data => ({ type: 'email.received', data: { email_id: 'e1', from: 'ada@x.test', to: ['Foobar@stayputgames.com'], cc: [], received_for: ['foobar@stayputgames.com'], ...data } })
+
 /** Delivers an event, and says what was answered, which emails went out and what was put in the trash. */
-async function deliver(context, event, { age = 0, key = secret, files = [], sending = 200 } = {}) {
+async function deliver(context, event, { age = 0, key = secret, files = [], reply_to = [], sending = 200 } = {}) {
   const sent = [], trashed = []
   context.mock.method(console, 'error', () => {})
   context.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -23,9 +25,10 @@ async function deliver(context, event, { age = 0, key = secret, files = [], send
       trashed.push(pathname)
       return Response.json({})
     }
+    if (pathname === '/inboxes') return Response.json({ data: [{ email_address: 'hello@stayputgames.com' }] })
     if (pathname.startsWith('/inboxes')) return Response.json({ email_address: 'hello@stayputgames.com' })
     if (pathname.endsWith('/attachments')) return Response.json({ data: files })
-    return Response.json({ subject: 'Hi', html: '<p>Hello</p>', text: 'Hello' })
+    return Response.json({ subject: 'Hi', html: '<p>Hello</p>', text: 'Hello', reply_to })
   })
   const body = JSON.stringify(event), time = Math.floor(Date.now() / 1000) - age
   const signature = createHmac('sha256', key).update(`m1.${time}.${body}`).digest('base64')
@@ -42,7 +45,7 @@ test('forwards an email so that a reply goes from our address to its writer', as
 })
 
 test('replies go where the writer asked', async context => {
-  const { sent: [email] } = await deliver(context, received({ ...mail, from: 'ada@x.test', reply_to: ['desk@x.test'] }))
+  const { sent: [email] } = await deliver(context, received({ ...mail, from: 'ada@x.test' }), { reply_to: ['desk@x.test'] })
   assert.equal(email.from, '"ada@x.test" <forwarder@stayputgames.com>')
   assert.deepEqual(email.reply_to, ['desk@x.test'])
 })
@@ -57,13 +60,22 @@ for (const [what, event, options, status] of [
   ['a call Resend did not sign', received(), { key: Buffer.from('another') }, 401],
   ['an old call', received(), { age: 600 }, 401],
   ['spam', received(mail, 'spam'), {}, 204],
+  ['an email that also reached an inbox', elsewhere({ cc: ['hello@stayputgames.com'] }), {}, 204],
+  ['an email of our own', elsewhere({ from: 'notifications@stayputgames.com' }), {}, 204],
   ['other events', { type: 'inbox.email.sent', data: {} }, {}, 204]
 ]) test(`sends nothing for ${what}`, async context => {
   assert.deepEqual(await deliver(context, event, options), { status, sent: [], trashed: [] })
 })
 
-test('clears away its own copy instead of forwarding it again', async context => {
-  const copy = { ...mail, from: '"Ada (ada@x.test)" <forwarder@stayputgames.com>' }
+test('forwards what was written to any other address, and replies from hello@', async context => {
+  const { status, sent: [email] } = await deliver(context, elsewhere())
+  assert.equal(status, 204)
+  assert.equal(email.from, '"ada@x.test to foobar@stayputgames.com" <other@stayputgames.com>')
+  assert.deepEqual([email.to, email.bcc, email.reply_to], ['hello@stayputgames.com', 'owner@x.test', 'ada@x.test'])
+})
+
+for (const sender of ['forwarder', 'other']) test(`clears away the copy from ${sender}@ instead of forwarding it again`, async context => {
+  const copy = { ...mail, from: `"Ada (ada@x.test)" <${sender}@stayputgames.com>` }
   assert.deepEqual(await deliver(context, received(copy)), { status: 204, sent: [], trashed: ['/inboxes/i1/threads/t1'] })
 })
 
