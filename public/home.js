@@ -25,6 +25,10 @@ function hush() {
     music.pause()
   }, 20)
 }
+function silence() {
+  clearInterval(fading)
+  music.pause()
+}
 function hear(time) {
   clearInterval(fading)
   music.volume = 1
@@ -169,9 +173,14 @@ addEventListener('scroll', () => { if (scrollY > 60) scene?.skip() }, { passive:
 soundButton.onclick = () => {
   muted = !muted
   soundButton.classList.toggle('muted', muted)
-  if (muted) hush()
+  if (muted) silence()
   else scene?.hear()
 }
+addEventListener('keydown', event => {
+  if (event.key?.toLowerCase() !== 'm' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.target.closest?.('input, textarea, select, [contenteditable]')) return
+  if (!soundButton.hidden && !controls.classList.contains('leaving')) soundButton.click()
+})
 replay.onclick = () => {
   if (scene) return
   scrollTo({ top: 0, behavior: 'instant' })
