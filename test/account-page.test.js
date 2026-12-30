@@ -36,7 +36,7 @@ async function open(t, { signedIn = true, joined = '2027-01-01', site = 'http://
     }
     if (hostname !== new URL(site).hostname) return route.abort()
     if (port === '7000') return route.fulfill({ body: GAME, contentType: 'text/html; charset=utf-8' })
-    const file = /^\/(account|sign-in|admin|admin\/(workbench|holidays))$/.test(pathname) ? `${pathname}/index.html` : pathname
+    const file = /^\/(account|sign-in|admin|admin\/(workbench|workbench\/keyboard|holidays))$/.test(pathname) ? `${pathname}/index.html` : pathname
     return route.fulfill({ body: await readFile(new URL(`../public${file}`, import.meta.url)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } })
   })
   const save = (slot, data, base = 0, extra = {}) => ada.mutation(api.saves.push, { game: 'riftwright', slot, data, version: 1, note: data, base, ...extra })
@@ -184,7 +184,7 @@ test('sign-in never sends people to someone else’s site', async t => {
 })
 
 test('the admin pages are only there for an admin, and on this computer', async t => {
-  const site = 'https://www.stayputgames.com', paths = ['/admin', '/admin/workbench', '/admin/holidays']
+  const site = 'https://www.stayputgames.com', paths = ['/admin', '/admin/workbench', '/admin/workbench/keyboard', '/admin/holidays']
   const guest = await open(t, { signedIn: false, site }), player = await open(t, { site }), admin = await open(t, { site, roles: ['admin'] }), local = await open(t, { signedIn: false })
   const nothing = async ({ page }) => {
     await page.getByText('The page could not be found').waitFor()

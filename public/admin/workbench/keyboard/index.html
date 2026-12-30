@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard · Stay Put Games</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/admin/admin.css">
+<style>
+.admin main { max-width: 560px; padding-bottom: 460px }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.admin p { margin: 12px 0 0 }
+.admin button, .admin input, .admin select { box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 1px solid #8b8e98; border-radius: 4px; background: #23262e; color: inherit; font: inherit }
+.admin button { font-weight: 600; cursor: pointer }
+.field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin-top: 16px }
+.field label { grid-column: 1 / -1 }
+.options { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 24px }
+.options label { display: flex; align-items: center; gap: 8px }
+
+/* Opposition's look */
+.opposition stay-put-keyboard {
+  --keyboard-font: 'Outfit Variable', system-ui, sans-serif; --keyboard-radius: 12px;
+  --keyboard-background: rgba(7, 10, 22, .96); --keyboard-color: #dfe6ff; --keyboard-line: rgba(150, 170, 235, .2); --keyboard-key: #1a2140;
+  --keyboard-focus: #9fc3ff; --keyboard-focus-color: #060a18;
+}
+.opposition stay-put-keyboard::part(panel) { border: 1px solid rgba(150, 170, 235, .2); border-bottom: 0 }
+.opposition stay-put-keyboard::part(key) { font-weight: 400 }
+.opposition stay-put-keyboard::part(key):focus { box-shadow: 0 0 22px 2px #9fc3ff }
+.opposition stay-put-keyboard::part(done) { border-color: #9fc3ff }
+</style>
+<script type="module" src="/admin/admin.js"></script>
+</head>
+<body class="admin">
+<main data-admin hidden>
+<p><a href="/admin/workbench">Workbench</a></p>
+<h1>Keyboard</h1>
+<p>Move with a controller and press a field to open the keyboard. Without one, choose one to pretend with and use the buttons.</p>
+<div class="options">
+<label>Look <select id="look"><option value="">Plain</option><option value="opposition">Opposition</option></select></label>
+<label>Controller <select id="pretend"><option value="">A real one</option><option value="Xbox 360 Controller (XInput)">Pretend Xbox</option><option value="DualSense Wireless Controller">Pretend PlayStation</option><option value="Pro Controller (Vendor: 057e)">Pretend Nintendo</option><option value="Gamepad">Pretend another</option></select></label>
+</div>
+<form id="fields">
+<div class="field"><label for="word">Word: letters</label><input id="word" autocomplete="off" pattern="[A-Za-z ]+"><button type="button">Open<span class="hidden"> for the word</span></button></div>
+<div class="field"><label for="name">Name: text</label><input id="name" autocomplete="off" maxlength="20" enterkeyhint="next"><button type="button">Open<span class="hidden"> for the name</span></button></div>
+<div class="field"><label for="code">Game code: letters only, without some of them</label><input id="code" autocomplete="off" autocapitalize="characters" pattern="[BCDFGHJKLMNPQRSTVWXZ]{5}" maxlength="5" enterkeyhint="go"><button type="button">Open<span class="hidden"> for the game code</span></button></div>
+<div class="field"><label for="serial">Serial number: text, without symbols</label><input id="serial" autocomplete="off" pattern="[A-Z0-9]+"><button type="button">Open<span class="hidden"> for the serial number</span></button></div>
+<div class="field"><label for="year">Year: digits</label><input id="year" autocomplete="off" inputmode="numeric" maxlength="4"><button type="button">Open<span class="hidden"> for the year</span></button></div>
+<div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="off"><button type="button">Open<span class="hidden"> for the email</span></button></div>
+</form>
+<p id="said" role="status"></p>
+<p>Presses the page got from the controller: <output id="presses">0</output></p>
+</main>
+
+<script type="module">
+import { admin } from '/admin/admin.js'
+import { openKeyboard } from '/keyboard/keyboard.js'
+
+await admin
+
+const $ = id => document.getElementById(id)
+const real = navigator.getGamepads.bind(navigator)
+const pretended = () => ({ id: $('pretend').value, index: 0, connected: true, mapping: 'standard', axes: [0, 0], buttons: Array(17).fill({ pressed: false, value: 0 }) })
+navigator.getGamepads = () => ($('pretend').value ? [pretended()] : real())
+$('look').onchange = () => { document.body.className = `admin ${$('look').value}` }
+
+let typing = false
+async function type(field) {
+  typing = true
+  const done = await openKeyboard(field)
+  typing = false
+  $('said').textContent = done ? 'Closed with Done.' : 'Closed without Done.'
+}
+$('fields').onclick = event => { if (event.target.closest('button')) type(event.target.closest('.field').querySelector('input')) }
+$('fields').onsubmit = event => event.preventDefault()
+
+// What a game does: it reads the controller itself, but never while the keyboard has it.
+let was = []
+function frame() {
+  requestAnimationFrame(frame)
+  const pad = navigator.getGamepads().find(pad => pad?.mapping === 'standard')
+  if (!pad || typing || !document.hasFocus()) return
+  const now = pad.buttons.map(({ pressed }) => pressed), pressed = i => now[i] && was[i] === false
+  const count = now.filter((_, i) => pressed(i)).length, fields = [...document.querySelectorAll('main input')]
+  if (count) $('presses').value = Number($('presses').value) + count
+  const step = Number(pressed(13)) - Number(pressed(12)), at = fields.indexOf(document.activeElement)
+  if (step) fields[(at + step + fields.length) % fields.length].focus()
+  else if (pressed(/057e|nintendo/i.test(pad.id) ? 1 : 0) && at >= 0) type(fields[at])
+  was = now
+}
+frame()
+</script>
+</body>
+</html>
