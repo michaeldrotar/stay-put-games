@@ -357,6 +357,21 @@ Everything stays within Cloudflare's free amounts. The Worker stops for the day 
 
 These commands need Node 22, Chrome, and `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in `.env`. To publish a change to the Worker, set both in your shell and run `npx wrangler deploy` in [media](media).
 
+## Performance
+
+`npm run perf` measures how hard the games work the computer, with [Beanbag](https://github.com/michaeldrotar/beanbag#measure-a-game). The nightly task runs it after it publishes.
+
+```sh
+npm run perf                  # every game whose main has changed since the last time, against that version
+npm run perf -- parallax      # what is on main now
+```
+
+A line that ends in LOOK got clearly worse. [Beanbag's README](https://github.com/michaeldrotar/beanbag#measure-a-game) says how to find the cause: use `npx beanbag-perf` here for its commands. The first run for a game only records where it starts.
+
+A new game needs a `perf/scenes.js` in its own repo.
+
+What players get is in [PostHog](https://us.posthog.com/project/61509/dashboard/2571468): `game_left` has the frame rate (`fps`) and the share of time below 30 (`slow_share`), for Riftwright, Parallax and Opposition. PostHog emails once a week if a game with 30 visits or more is that slow over a tenth of the time.
+
 ## Publishing
 
 Merging to `main` publishes nothing, here or in the games' repos and [michaeldrotar.com](https://github.com/michaeldrotar/michaeldrotar.com), so that a busy day stays within Vercel's 100 free deployments. A scheduled T3 Code task on Michael's PC publishes them at about 5 am Eastern every night, after it checks the [demo videos](#demo-videos). To publish sooner:
