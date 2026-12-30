@@ -11,7 +11,7 @@ const REWIND = 0.9, LEAVE = 0.5 // seconds
 // Sound
 
 const music = new Audio('/intro/home.m4a')
-music.preload = 'auto'
+music.preload = 'none' // until the intro plays
 let muted = true
 
 let fading
@@ -56,6 +56,7 @@ function show(playing) {
  */
 function play({ rewind = false } = {}) {
   try { localStorage.introSeen = '1' } catch {}
+  music.preload = 'auto'
 
   // How far down the light reaches both sides of the finished page
   const spread = parseFloat(getComputedStyle(light).clipPath.match(/100% ([\d.]+)px/)[1])
@@ -139,7 +140,10 @@ function play({ rewind = false } = {}) {
     scene = null
     root.classList.remove('opening')
     light.style.clipPath = games.style.clipPath = ''
-    canvas.animate({ opacity: [1, 0] }, 200).onfinish = () => canvas.remove()
+    canvas.animate({ opacity: [1, 0] }, 200).onfinish = () => {
+      canvas.remove()
+      canvas.width = canvas.height = 0 // gives its memory back right away
+    }
     games.inert = footer.inert = false
     history.scrollRestoration = 'auto'
     show(false)
@@ -179,6 +183,7 @@ replay.onclick = () => {
 const rows = [...games.children]
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const touch = matchMedia('(hover: none)')
+const inView = new Set()
 let pointed, focused, middle
 function choose() {
   const chosen = scene ? null : pointed ?? focused ?? (touch.matches ? middle : null)
@@ -186,7 +191,7 @@ function choose() {
     const on = row === chosen
     const video = row.querySelector('video')
     row.classList.toggle('on', on)
-    if (on && !calm.matches) video.play().catch(() => {})
+    if (on && inView.has(row) && !calm.matches) video.play().catch(() => {})
     else video.pause()
   }
 }
@@ -197,12 +202,18 @@ const center = new IntersectionObserver(entries => {
   }
   choose()
 }, { rootMargin: '-50% 0px -50% 0px' })
+// A link keeps the focus when its game is scrolled away.
+const view = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) inView[isIntersecting ? 'add' : 'delete'](target)
+  choose()
+})
 for (const row of rows) {
   row.onpointerenter = event => { if (event.pointerType !== 'touch') { pointed = row; choose() } }
   row.onpointerleave = () => { pointed = null; choose() }
   row.addEventListener('focusin', event => { if (event.target.matches(':focus-visible')) { focused = row; choose() } })
   row.addEventListener('focusout', () => { focused = null; choose() })
   center.observe(row)
+  view.observe(row)
 }
 calm.onchange = touch.onchange = choose
 
