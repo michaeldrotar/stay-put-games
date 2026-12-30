@@ -37,16 +37,18 @@ export async function playIntro({ always = false } = {}) {
     })
   })
   try {
-    await video.play().catch(() => {
+    // While the video is still loading, a press skips it too.
+    await Promise.race([over, video.play().catch(() => {
       video.muted = true
       return video.play()
-    })
+    })])
     await over
   } catch {
     // The video could not play, so the page simply carries on.
   }
   events.abort()
-  video.pause()
+  video.removeAttribute('src')
+  video.load() // Lets go of the video and its decoder right away.
   screen.style.background = WHITE
   video.style.visibility = 'hidden'
   screen.style.pointerEvents = 'none'
