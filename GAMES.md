@@ -4,6 +4,7 @@ What the games' sites share. A rule that only one game needs goes in that game's
 
 - **Pages:** `/` is the homepage. It markets the game and links to Play. The game is at `/play`. Add other pages when people need to link to them or come back to them, such as Margin of Error's `/editor` or a leaderboard.
 - **Links:** every page links to the game's homepage, and the homepage links to https://www.stayputgames.com, with the [strip](README.md#add-the-strip-to-a-game) that the sites share, to its [terms](https://www.stayputgames.com/terms) and to the game's own privacy page. Kids' games link to the studio in the footer instead of the strip.
+- **Main video:** a homepage with a main video plays the game's shared [demo video](README.md#demo-videos), never one of its own.
 - **Accessibility:** homepages follow [this site's rules](AGENTS.md#accessibility).
 - **Accounts:** every game can be played without one, and saves in the browser. A Stay Put Games account is optional, shared by all the games except kids' games, and lets players keep their things online.
 - **Kids' games:** no accounts, public names, online play or chat. They save only on the device, and have their own privacy page and terms, like [Bellamy's](https://github.com/michaeldrotar/bellamys-big-adventure/blob/main/privacy.html).
