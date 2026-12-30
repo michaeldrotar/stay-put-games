@@ -20,7 +20,7 @@ Everyone gets the same content, whatever device or assistive technology they use
 - Hover may add an effect, inside `@media (hover: hover)`. It must never be needed to see content or find out what something does. Give keyboard focus the same effect.
 - Everything works with a keyboard, in an order that makes sense, with focus you can see. When a focused control disappears, move focus to the one that takes its place.
 - Describe what a video shows in hidden text, unless the text next to it already does.
-- Anything that moves for more than 5 seconds can be stopped. With reduced motion on, the intro waits for Replay and everything else stays still.
+- Anything that moves for more than 5 seconds can be stopped. Something that looks like a video, but not every animation, pauses and plays when it's clicked, without a separate button. With reduced motion on, the intro waits for Replay and everything else stays still.
 - Sound starts off. Only a press turns it on, and it can be turned off while it plays.
 - Name a button for what pressing it does, such as Mute or Unmute.
 - Buttons and links are at least 44 × 44 pixels. Text contrast is at least 4.5:1. Pages work at 320 pixels wide.

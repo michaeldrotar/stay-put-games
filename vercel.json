@@ -8,10 +8,13 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [{ "source": "/workbench", "destination": "/admin/workbench", "permanent": true }],
-  "rewrites": [{ "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }],
+  "rewrites": [
+    { "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" },
+    { "source": "/api/holidays", "destination": "https://disciplined-loris-630.convex.site/holidays" }
+  ],
   "headers": [
     {
-      "source": "/(intro|brand|account|admin|header)/(.*)",
+      "source": "/(intro|brand|account|admin|header|holidays)/(.*)",
       "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
     },
     { "source": "/admin(/.*)?", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }

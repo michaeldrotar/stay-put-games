@@ -210,6 +210,28 @@ A script can wait for `admin`, which it exports. The page’s own files are stil
 
 Developer features outside `/admin`, such as Parallax’s `?dev`, follow the same rule. Ask `isAdmin()` from [is-admin.js](public/admin/is-admin.js), and if the answer is no, carry on as if the address had nothing extra in it. A game without accounts has them only in local copies.
 
+## Holidays
+
+[holidays.js](public/holidays/holidays.js) tells every game which holidays are on. The game decides which of them it supports and what to show.
+
+```js
+const { holidays } = await import('https://www.stayputgames.com/holidays/holidays.js')
+
+const now = Date.now()
+const on = (await holidays()).filter(({ starts, ends }) => starts <= now && now < ends)
+if (on.some(({ id }) => id === 'halloween')) showPumpkins()
+```
+
+It gives `{ id, name, day, starts, ends }` for each holiday that is on now or starts within the next year, sorted by `starts`. `day` is a date such as `'2027-10-31'`, and the times are in milliseconds. Two holidays can be on at once. The IDs are `new-year`, `valentines`, `st-patricks`, `easter` (the Western one), `perseids`, `halloween`, `thanksgiving` (the US one) and `christmas`. To preview another date, pass its moment in milliseconds, as in `holidays(Date.parse('2027-10-31'))`.
+
+A holiday is on while it is one of its days anywhere in the world, so it starts and ends at the same moment for everybody. If the script can't load, carry on without it.
+
+[`/admin/holidays`](https://www.stayputgames.com/admin/holidays) shows when each holiday comes and changes how many days it lasts. Games have a change within 10 minutes. [The store](#deploy-the-store) keeps only what differs from `holidays.js`, and games use the days in there when it can't be reached.
+
+On `localhost` the page uses [the store on this computer](#run-accounts-locally), which lets anyone make changes.
+
+When a game needs another holiday, add it to `HOLIDAYS` in `holidays.js`, in its place in the year, with the days it lasts and a function that gives its date in a year. Add its ID above, test a few of its dates, and [deploy the store](#deploy-the-store) before the site. If it follows the moon, list its dates from a published calendar, because browsers' own calendars can be a day off.
+
 ## Relay passes
 
 [api/ice.js](api/ice.js) lets a game's online match use Cloudflare's relay when the players' browsers can't reach each other. It's the only place that gives out passes. Cloudflare charges after 1,000 GB a month and doesn't stop by itself, so passes stop at 800 GB, counted across every game, until the next month. The count is checked about once an hour, and a pass lasts an hour. Without a pass, players connect directly or through the game's own server.
