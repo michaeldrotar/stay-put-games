@@ -339,7 +339,9 @@ Yellow `#ffc83d`, night `#15171c`, cream `#f4efe4`.
 
 ## Demo videos
 
-Each game's repo has the script that records its demo video, `npm run media`. The videos and stills, both 960 × 540, are stored on Cloudflare and served by a [small Worker](media/worker.js) at `https://media.stayputgames.workers.dev/<repo name>/demo.mp4` and `demo.jpg`.
+Each game has one demo video. The game's own homepage, this one and michaeldrotar.com all play the same file, and nothing else does. A homepage that shows the game in another way, such as Parallax's, Margin of Error's and Bellamy's, needs no main video.
+
+Each game's repo has the script that records it, `npm run media`. The videos and stills are 960 × 540, except Opposition's, which are 1280 × 720. They are stored on Cloudflare and served by a [small Worker](media/worker.js) at `https://media.stayputgames.workers.dev/<repo name>/demo.mp4` and `demo.jpg`.
 
 ```sh
 npm run videos                     # records every game whose main has something new
