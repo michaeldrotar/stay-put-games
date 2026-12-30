@@ -7,7 +7,7 @@ const SCRIPT = readFileSync(new URL('../public/count.js', import.meta.url), 'utf
 
 /** Opens a page in a pretend browser and collects what it sends. */
 function open(address, { referrer = '', browser = {}, stored = {}, ids = {}, game = {}, cookie = '' } = {}) {
-  const sent = [], listeners = {}, frames = []
+  const sent = [], listeners = {}, frames = [], timers = []
   const listen = (type, listener) => (listeners[type] ??= []).push(listener)
   const url = new URL(address), storage = new Map(Object.entries(stored))
   let now = 1_800_000_000_000
@@ -22,16 +22,30 @@ function open(address, { referrer = '', browser = {}, stored = {}, ids = {}, gam
     Date: { now: () => now },
     addEventListener: listen,
     requestAnimationFrame: draw => frames.push(draw),
+    setTimeout: (run, after) => timers.push({ run, at: now + after }),
     fetch: async (to, request) => { sent.push({ to, ...JSON.parse(request.body), credentials: request.credentials }) }
   }
   window.window = window
   runInNewContext(SCRIPT, window)
   const fire = (type, event = {}) => listeners[type]?.forEach(listener => listener(event))
+  /** Lets the browser draw for a while, and says how many of its frames the script asked for. */
+  function draw(seconds, rate, playing = true) {
+    let asked = 0
+    for (let i = 0; i < seconds * rate; i++) {
+      now += 1000 / rate
+      if (playing && i % rate === 0) fire('pointermove', { pointerType: 'mouse' })
+      for (const timer of timers.splice(0)) timer.at <= now ? timer.run() : timers.push(timer)
+      const due = frames.splice(0)
+      if (due.length) asked++
+      due.forEach(frame => frame(now))
+    }
+    return asked
+  }
   return {
     sent, fire, window,
     wait(seconds) { now += seconds * 1000 },
     play(seconds, type = 'pointermove', event = { pointerType: 'mouse' }) { for (let i = 0; i <= seconds; i++) { if (i) now += 1000; fire(type, event) } },
-    draw(seconds, rate) { for (let i = 0; i < seconds * rate; i++) { now += 1000 / rate; if (i % rate === 0) fire('pointermove', { pointerType: 'mouse' }); frames.splice(0).forEach(draw => draw(now)) } },
+    draw,
     hide() { document.hidden = true; fire('visibilitychange') },
     return() { document.hidden = false; fire('visibilitychange') }
   }
@@ -113,14 +127,24 @@ test('a page that is not a game sends no play time', () => {
 test('leaving a game says how it was played and how smoothly it ran', () => {
   const page = open(GAME, { game: { counting: () => ({ phase: 4 }) } })
   page.play(5)
-  page.play(30, 'keydown')
-  page.draw(10, 60)
-  page.draw(10, 20)
+  page.play(300, 'keydown')
+  page.draw(100, 60)
+  page.draw(100, 20)
   page.hide()
   const [{ input, fps, slow_share, phase }] = events(page, 'game_left')
   assert.deepEqual({ input, phase }, { input: 'keys', phase: 4 })
   assert.ok(fps > 37 && fps < 43, `${fps} frames a second`)
   assert.ok(slow_share > 0.4 && slow_share < 0.6, `${slow_share} of the time was slow`)
+})
+
+test('counting leaves most frames to the game, and all of them while nobody plays', () => {
+  const page = open(GAME)
+  assert.equal(page.draw(60, 60, false), 0)
+  const asked = page.draw(100, 60)
+  assert.ok(asked > 500 && asked < 700, `${asked} of 6000 frames`)
+  page.draw(45, 60, false)
+  assert.equal(page.draw(60, 60, false), 0)
+  assert.ok(page.draw(100, 60) > 500, 'it counts again when someone plays again')
 })
 
 test('what happens in a game is counted, even from before the script arrived', () => {

@@ -158,7 +158,7 @@ To add a site at `*.stayputgames.com`:
 | Event | When | Tells you |
 | --- | --- | --- |
 | `$pageview` | A page opens | `$host` is the site, `$pathname` the page and `$referring_domain` where the visitor came from. A visit to `/play` means they went on to play. |
-| `game_left` | Someone leaves `/play` or switches away from it | `seconds` they played since the last one, without pauses longer than 30 seconds. `input` is what they mostly used, `fps` the average frame rate and `slow_share` the share of the time below 30. |
+| `game_left` | Someone leaves `/play` or switches away from it | `seconds` they played since the last one, without pauses longer than 30 seconds. `input` is what they mostly used, `fps` the average frame rate and `slow_share` the share of the time below 30, both from one second in every ten. |
 | `game_error` | Something fails on `/play` | `error` is its kind and `at` its place in the code. Its message isn't sent, because it could quote a save. |
 
 A game adds its own events, and what it adds to `game_left`, without waiting for the script:

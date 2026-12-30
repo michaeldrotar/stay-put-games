@@ -65,6 +65,10 @@
       played += added
       last = now
       if (how) used[how] = (used[how] ?? 0) + added
+      if (!sampling) {
+        sampling = true
+        setTimeout(sample, 2000)
+      }
     }
     for (const type of ['pointerdown', 'pointermove']) addEventListener(type, event => active(event.pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true, passive: true })
     addEventListener('keydown', () => active('keys'), { capture: true, passive: true })
@@ -72,22 +76,27 @@
       if (!document.hidden && navigator.getGamepads().some(pad => pad && (pad.buttons.some(button => button.pressed) || pad.axes.some(axis => Math.abs(axis) > 0.5)))) active('gamepad')
     }, 2000), { once: true })
 
-    // Frames are counted a second at a time, and only while someone plays.
-    let frames = 0, since = 0, seconds = 0, drawn = 0, slow = 0
-    const frame = now => {
-      requestAnimationFrame(frame)
-      if (now - since < 1000) return void frames++
-      // A gap is a page that was hidden or loading, not a slow game.
-      if (last && now - since < 2000 && Date.now() - last < IDLE) {
-        const rate = (frames + 1) * 1000 / (now - since)
-        seconds++
-        drawn += rate
-        if (rate < 30) slow++
-      }
-      frames = 0
-      since = now
+    // Frames are counted for one second in every ten, and only while someone plays, so that counting doesn't keep a resting game awake.
+    let sampling = false, seconds = 0, drawn = 0, slow = 0
+    const sample = () => {
+      if (!last || Date.now() - last > IDLE) return void (sampling = false) // until someone plays again
+      let frames = 0, since
+      requestAnimationFrame(function frame(now) {
+        since ??= now
+        if (now - since < 1000) {
+          frames++
+          return void requestAnimationFrame(frame)
+        }
+        // A gap is a page that was hidden or loading, not a slow game.
+        if (last && now - since < 2000) {
+          const rate = frames * 1000 / (now - since)
+          seconds++
+          drawn += rate
+          if (rate < 30) slow++
+        }
+        setTimeout(sample, 9000)
+      })
     }
-    requestAnimationFrame(frame)
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || !last) return
