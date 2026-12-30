@@ -20,7 +20,7 @@ startButton.addEventListener('click', async () => {
 })
 ```
 
-It covers the page, plays for 8 seconds, ends on white (`#fffaf0`) and fades away. Any press or key skips it. If it can't play, the game carries on.
+It covers the page, plays for 8 seconds, ends on white (`#fffaf0`) and fades away. M mutes and unmutes it, and any other press or key skips it. If it can't play, the game carries on.
 
 - **Sound:** browsers only allow it after a press, so call `playIntro()` from one. Otherwise it plays silently.
 - **Reduced motion:** the intro is skipped for players who have it turned on.
@@ -135,7 +135,7 @@ Everything is drawn and synthesized in code:
 
 [home.js](public/home.js) plays the intro on a first visit, without sound, and when someone presses Replay. It draws the scene live over the page, and the light from the door reveals the page.
 
-While it plays, there are Mute and Skip buttons. Pressing Escape or scrolling down skips it too. People who prefer reduced motion go straight to the page.
+While it plays, there are Mute and Skip buttons. M mutes and unmutes it too. Pressing Escape or scrolling down skips it. People who prefer reduced motion go straight to the page.
 
 Add `?intro` to the address to see it as a first-time visitor.
 

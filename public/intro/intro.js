@@ -3,7 +3,8 @@ const WHITE = '#fffaf0'
 
 /**
  * Plays the Stay Put Games intro over the whole page. It ends on white and fades away.
- * Resolves when it is over, or right away if it cannot play. Any press or key skips it.
+ * Resolves when it is over, or right away if it cannot play. M mutes and unmutes it, and any
+ * other press or key skips it.
  *
  * Browsers only allow sound after the player has pressed something, so call this from a
  * press when you can. Without one, it plays silently.
@@ -31,9 +32,12 @@ export async function playIntro({ always = false } = {}) {
     on(video, 'error')
     on(screen, 'click')
     on(window, 'keydown', event => {
+      event.stopImmediatePropagation() // so that the game doesn't act on it too
+      const m = event.key?.toLowerCase() === 'm'
+      if (m && (event.metaKey || event.ctrlKey || event.altKey)) return
       event.preventDefault()
-      event.stopPropagation()
-      resolve()
+      if (!m) resolve()
+      else if (!event.repeat) video.muted = !video.muted
     })
   })
   try {
