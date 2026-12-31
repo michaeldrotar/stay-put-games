@@ -296,7 +296,7 @@ It gives `{ id, name, day, starts, ends }` for each holiday that is on now or st
 
 A holiday is on while it is one of its days anywhere in the world, so it starts and ends at the same moment for everybody. If the script can't load, carry on without it.
 
-[`/admin/holidays`](https://www.stayputgames.com/admin/holidays) shows when each holiday comes and changes how many days it lasts. Games have a change within 10 minutes. [The store](#deploy-the-store) keeps only what differs from `holidays.js`, and games use the days in there when it can't be reached.
+[`/admin/holidays`](https://www.stayputgames.com/admin/holidays) shows when each holiday comes and changes how many days it lasts. Games have a change within a minute, the next time they load. [The store](#deploy-the-store) keeps only what differs from `holidays.js`, and games use the days in there when it can't be reached.
 
 On `localhost` the page uses [the store on this computer](#run-accounts-locally), which lets anyone make changes.
 

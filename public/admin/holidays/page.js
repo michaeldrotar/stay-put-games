@@ -116,7 +116,7 @@ function makeRow(id) {
       failed = false
       back = before
       const { starts, ends } = times(id, { [id]: wanted }, Date.now())[0]
-      say(`${undoing ? 'Undone' : 'Saved'}. ${name} is ${span({ starts, ends })}. Games have it within 10 minutes.`, { undo: !undoing })
+      say(`${undoing ? 'Undone' : 'Saved'}. ${name} is ${span({ starts, ends })}. Games have it within a minute.`, { undo: !undoing })
     } catch (error) {
       failed = true
       back = saved[id]
