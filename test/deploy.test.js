@@ -37,3 +37,15 @@ test('A site that needs a moment after publishing is fine', async () => {
   const slow = () => relay(asked++ ? { username: 'user' } : { urls: 'stun:x' })()
   assert.deepEqual(await liveProblems(site, web(slow), 0), [])
 })
+
+const moved = { ...site, relay: false, old: ['https://old.test'] }
+const at = (old) => async (address) => (address.startsWith('https://old.test') ? old(address) : new Response(''))
+
+test('An old address is fine while every page there says that the game has moved', async () => {
+  assert.deepEqual(await liveProblems(moved, at(() => new Response('<title>The game has moved</title>'))), [])
+})
+
+test('An old address that opens something else, or nothing, is reported', async () => {
+  assert.equal((await liveProblems(moved, at((address) => new Response(`<title>${address.endsWith('/play') ? 'The game' : 'The game has moved'}</title>`)), 0)).length, 1)
+  assert.equal((await liveProblems(moved, at(() => { throw new TypeError('fetch failed') }), 0)).length, 2)
+})

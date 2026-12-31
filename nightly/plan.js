@@ -8,11 +8,25 @@ export function plan({ main, live, deployments, asked }) {
   return { main, deploy: true, say: `${short} is waiting` }
 }
 
-async function look({ url, pages, relay }, get) {
-  const problems = await Promise.all(pages.map(async (page) => {
-    const { status } = await get(url + page)
-    return status === 200 ? null : `${url}${page} answers ${status}`
-  }))
+async function look({ url, pages, relay, old = [] }, get) {
+  const open = async (address) => {
+    try {
+      const response = await get(address)
+      return { status: response.status, title: (await response.text()).match(/<title>([^<]*)/)?.[1] }
+    } catch {
+      return { status: 'nothing' }
+    }
+  }
+  const problems = await Promise.all([
+    ...pages.map(async (page) => {
+      const { status } = await open(url + page)
+      return status === 200 ? null : `${url}${page} answers ${status}`
+    }),
+    ...old.flatMap((address) => pages.map(async (page) => {
+      const { status, title } = await open(address + page)
+      return status === 200 && /moved/.test(title) ? null : `${address}${page} doesn't send players to the new address`
+    })),
+  ])
   if (relay) {
     const response = await get(`${url}/api/ice`, { method: 'POST' })
     const { iceServers = [] } = response.ok ? await response.json() : {}

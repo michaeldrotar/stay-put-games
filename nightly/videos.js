@@ -1,9 +1,9 @@
 // Records each game's demo video again when the game has changed, and replaces the one on the
 // homepage only when the picture has too.
-//   npm run videos                     every game with something new on its main
-//   npm run videos -- parallax         this one now
-//   npm run videos -- keep parallax    puts the new video on the homepage
-//   npm run videos -- skip parallax    leaves the old one there until the game changes again
+//   npm run videos                               every game with something new on its main
+//   npm run videos -- parallax-ascension         this one now
+//   npm run videos -- keep parallax-ascension    puts the new video on the homepage
+//   npm run videos -- skip parallax-ascension    leaves the old one there until the game changes again
 // Needs Node 22, the installed Chrome, and the Cloudflare settings in .env.
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'

@@ -50,22 +50,22 @@ function open(address, { referrer = '', browser = {}, stored = {}, ids = {}, gam
     return() { document.hidden = false; fire('visibilitychange') }
   }
 }
-const GAME = 'https://parallax.stayputgames.com/play'
+const GAME = 'https://parallaxascension.stayputgames.com/play'
 const events = (page, name) => page.sent.filter(({ event }) => event === name).map(({ properties }) => properties)
 const seconds = page => events(page, 'game_left').map(({ seconds }) => seconds)
 
 test('a visit says which site and page it was, and where it came from', () => {
-  const [visit, ...rest] = open('https://parallax.stayputgames.com/?utm_source=newsletter', { referrer: 'https://www.stayputgames.com/secret?q=1' }).sent
+  const [visit, ...rest] = open('https://parallaxascension.stayputgames.com/?utm_source=newsletter', { referrer: 'https://www.stayputgames.com/secret?q=1' }).sent
   assert.equal(rest.length, 0)
   assert.equal(visit.event, '$pageview')
   const { $host, $pathname, $referrer, $referring_domain, utm_source } = visit.properties
   assert.deepEqual({ $host, $pathname, $referrer, $referring_domain, utm_source }, {
-    $host: 'parallax.stayputgames.com', $pathname: '/', $referrer: 'https://www.stayputgames.com/', $referring_domain: 'www.stayputgames.com', utm_source: 'newsletter'
+    $host: 'parallaxascension.stayputgames.com', $pathname: '/', $referrer: 'https://www.stayputgames.com/', $referring_domain: 'www.stayputgames.com', utm_source: 'newsletter'
   })
 })
 
 test('a save, an email address or a cookie never leaves with a visit', () => {
-  const { sent } = open('https://parallax.stayputgames.com/?utm_campaign=ada@example.com&code=private#moved=private', { referrer: 'https://example.com/private' })
+  const { sent } = open('https://parallaxascension.stayputgames.com/?utm_campaign=ada@example.com&code=private#moved=private', { referrer: 'https://example.com/private' })
   assert.doesNotMatch(JSON.stringify(sent), /private|ada/)
   assert.equal(sent[0].credentials, 'omit')
 })
@@ -80,7 +80,7 @@ test('coming back with the back button is another visit', () => {
 
 for (const [who, address, options] of [
   ['a local copy', 'http://localhost:3000/'],
-  ['a preview site', 'https://parallax-git-test.vercel.app/play'],
+  ['a preview site', 'https://parallax-ascension-git-test.vercel.app/play'],
   ['a developer preview', `${GAME}?dev`, { cookie: '__client_uat=1800000000' }],
   ['an automated browser', GAME, { browser: { webdriver: true } }],
   ['a crawler', GAME, { browser: { userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' } }],
@@ -157,8 +157,8 @@ test('what happens in a game is counted, even from before the script arrived', (
 
 test('an error says its kind and place, and never its message or a save', () => {
   const page = open(GAME), error = new TypeError('private')
-  page.fire('error', { message: 'private', error, filename: 'https://parallax.stayputgames.com/assets/play.js', lineno: 3, colno: 14 })
-  page.fire('error', { message: 'private', error, filename: 'https://parallax.stayputgames.com/play?save=private#private', lineno: 1, colno: 2 })
+  page.fire('error', { message: 'private', error, filename: 'https://parallaxascension.stayputgames.com/assets/play.js', lineno: 3, colno: 14 })
+  page.fire('error', { message: 'private', error, filename: 'https://parallaxascension.stayputgames.com/play?save=private#private', lineno: 1, colno: 2 })
   page.fire('error', { message: 'private', error, filename: 'chrome-extension://private/content.js', lineno: 1, colno: 1 })
   assert.deepEqual(events(page, 'game_error').map(({ error, at }) => [error, at]), [['TypeError', '/assets/play.js:3:14'], ['TypeError', '/play:1:2']])
   assert.doesNotMatch(JSON.stringify(page.sent), /private/)

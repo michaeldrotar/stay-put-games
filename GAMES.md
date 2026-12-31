@@ -2,7 +2,7 @@
 
 What the games' sites share. A rule that only one game needs goes in that game's AGENTS.md. Add a rule only when agents have got something wrong without it.
 
-- **Pages:** `/` is the homepage. It markets the game and links to Play. The game is at `/play`. Add other pages when people need to link to them or come back to them, such as Margin of Error's `/editor` or a leaderboard.
+- **Pages:** `/` is the homepage. It markets the game and links to Play. The game is at `/play`. Add other pages when people need to link to them or come back to them, such as Book of Nope's `/editor` or a leaderboard.
 - **Links:** every page links to the game's homepage, and the homepage links to https://www.stayputgames.com, with the [strip](README.md#add-the-strip-to-a-game) that the sites share, to its [terms](https://www.stayputgames.com/terms) and to the game's own privacy page. Kids' games link to the studio in the footer instead of the strip.
 - **Main video:** a homepage with a main video plays the game's shared [demo video](README.md#demo-videos), never one of its own.
 - **Accessibility:** homepages follow [this site's rules](AGENTS.md#accessibility).
@@ -18,7 +18,7 @@ What the games' sites share. A rule that only one game needs goes in that game's
 
 ## Add a new game
 
-1. Start its AGENTS.md from [Parallax's](https://github.com/michaeldrotar/parallax/blob/main/AGENTS.md).
+1. Start its AGENTS.md from [Parallax Ascension's](https://github.com/michaeldrotar/parallax-ascension/blob/main/AGENTS.md).
 2. Add its repo and Vercel project to [sites.js](nightly/sites.js), and put `"git": { "deploymentEnabled": false }` in its `vercel.json`.
 3. Make `npm run media` in its repo record its [demo video](README.md#demo-videos) and still, the same way every time.
 4. Add it to the [homepage](README.md#homepage).
