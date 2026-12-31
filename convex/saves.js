@@ -2,6 +2,7 @@ import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import { internalMutation, mutation, query } from './_generated/server.js'
 import { GAMES, MAX_DATA } from '../public/account/games.js'
+import { unpack } from '../public/account/pack.js'
 import { TERMS } from '../public/account/terms.js'
 
 const DAY = 86_400_000
@@ -63,9 +64,11 @@ export const pull = query({
 
 // Saves over revision `base`. If something newer is there, nothing changes and `newer` holds it.
 // `chosen` means the player picked this over what was there, or it didn’t carry on from it, so that is kept.
+// `packed` means that pack.js made the data smaller, to send it while the page closes.
 export const push = mutation({
-  args: { ...place, ...content, base: v.number(), chosen: v.optional(v.boolean()) },
-  handler: async (ctx, { base, chosen, ...next }) => {
+  args: { ...place, ...content, base: v.number(), chosen: v.optional(v.boolean()), packed: v.optional(v.boolean()) },
+  handler: async (ctx, { base, chosen, packed, ...next }) => {
+    if (packed) next.data = unpack(next.data, 3 * MAX_DATA) ?? fail('This save arrived damaged.') // A character takes up to 3 bytes.
     check(next)
     const user = await me(ctx), row = await find(ctx, user, next)
     if (row && (row.revision !== base || row.version > next.version)) return { newer: show(row) }

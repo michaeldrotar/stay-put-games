@@ -4,6 +4,7 @@ import { convexTest } from 'convex-test'
 import { Webhook } from 'standardwebhooks'
 import { api } from '../convex/_generated/api.js'
 import schema from '../convex/schema.js'
+import { pack, unpack } from '../public/account/pack.js'
 import { createSync } from '../public/account/sync.js'
 import { TERMS } from '../public/account/terms.js'
 
@@ -390,6 +391,18 @@ test('a save that the store turns down doesn’t hold up the others', async () =
   pc.play('3', 'e')
   assert.equal(await pc.check('ada'), 'offline')
   assert.deepEqual(await online(), { 2: ['b', 'c'], 3: ['a', 'e'] })
+})
+
+test('a packed save is kept as it was', async () => {
+  const { as } = setUp(), push = data => as('ada')('push', { game: 'riftwright', slot: '1', data, packed: true, version: 1, note: '', base: 0 })
+  const parts = Array.from({ length: 1500 }, (_, i) => ({ id: Math.sin(i).toString(36), name: 'Rivet gun' }))
+  for (const text of ['', 'a', 'aaaaaaaa', 'Zoë 🤖 “hi”', '\\"\n\0', JSON.stringify(parts)]) assert.equal(unpack(pack(text), 200_000), text)
+  await push(pack(JSON.stringify(parts)))
+  assert.deepEqual(JSON.parse((await as('ada')('pull', { game: 'riftwright', have: {} }))[0].data), parts)
+
+  await refuses(push('nonsense!'), /damaged/)
+  await refuses(push(pack('x'.repeat(200_001))), /too large/)
+  await refuses(push(pack('x'.repeat(5_000_000))), /damaged/)
 })
 
 test('only its player can see or change a save', async () => {

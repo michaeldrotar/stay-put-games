@@ -30,14 +30,16 @@ async function open(t) {
   const ada = convexTest(schema, modules).withIdentity({ subject: 'ada' })
   const site = { signInLoads: true, hold: null }
   const server = createServer(async (request, response) => {
-    const send = (body, type) => response.writeHead(200, { 'content-type': type }).end(body), { pathname } = new URL(request.url, 'http://localhost')
+    const send = (body, type) => response.writeHead(200, { 'content-type': type, 'access-control-allow-origin': '*' }).end(body), { pathname } = new URL(request.url, 'http://localhost')
     if (pathname === '/') return send(GAME, 'text/html')
     if (pathname.startsWith('/clerk/')) return site.signInLoads ? send(pathname.includes('clerk-js') ? CLERK : '', 'text/javascript') : response.writeHead(503).end()
     if (pathname.startsWith('/account/')) {
       const code = await readFile(new URL(`../public${pathname}`, import.meta.url), 'utf8')
-      return send(code.replace('https://${CLERK}/npm', '/clerk').replace('https://${CLERK}/npm', '/clerk').replace("'http://127.0.0.1:3230'", 'location.origin'), 'text/javascript')
+      return send(code.replace('https://${CLERK}/npm', '/clerk').replace('https://${CLERK}/npm', '/clerk').replace("'http://127.0.0.1:3230'", 'location.origin.replace("127.0.0.1", "localhost")'), 'text/javascript')
     }
     if (!pathname.startsWith('/api/')) return response.writeHead(404).end()
+    // The store is at another address, so browsers ask first. It's also some way off.
+    if (request.method === 'OPTIONS') return setTimeout(() => response.writeHead(200, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization', 'access-control-max-age': '0' }).end(), 100)
     let body = ''
     for await (const part of request) body += part
     const { path, args } = JSON.parse(body), name = path.split(':')[1]
@@ -117,4 +119,14 @@ test('a store that never answers doesn’t stop later saves', async t => {
   await page.clock.runFor(5 * 60_000)
   await told('saved')
   assert.deepEqual(await online(), { 1: ['a'] })
+})
+
+test('a large save still arrives when the tab closes', async t => {
+  const { page, start, play, told, online } = await open(t), parts = Array.from({ length: 1500 }, (_, i) => ({ uid: Math.sin(i).toString(36).slice(3, 11), def: 'Kanone für Zoë', dura: Math.cos(i) }))
+  await start()
+  await told('saved')
+  await play('1', ...parts)
+  await page.close({ runBeforeUnload: true })
+  await until('the save', async () => (await online())[1])
+  assert.deepEqual(await online(), { 1: parts })
 })

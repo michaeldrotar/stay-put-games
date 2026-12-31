@@ -1,4 +1,5 @@
 // Who is signed in, and asking the save store as them. Clerk only loads when someone signs in or already has.
+import { pack } from './pack.js'
 import { TERMS, TERMS_SINCE } from './terms.js'
 
 export const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
@@ -76,7 +77,7 @@ export async function signIn() {
 }
 
 const QUERIES = ['pull', 'all', 'read', 'admin', 'browse', 'agreement', 'holidays:settings']
-// Browsers let a small `keepalive` request finish after the page closes.
+// Browsers let a small `keepalive` request finish after the page closes. This many bytes, with some room to spare.
 const MAX_KEEPALIVE = 60_000
 // How long the store may take, even for a large save on a slow connection.
 const PATIENCE = 60_000
@@ -95,9 +96,15 @@ export const freshPass = () => window.Clerk?.session?.getToken()
 export const store = (name, args = {}, leaving = false, known) => inTime(async signal => {
   const pass = known ?? (leaving ? window.Clerk.session?.lastActiveToken?.getRawString() : await freshPass())
   if (!pass && !LOCAL) throw new Error('Nobody is signed in.')
-  const body = JSON.stringify({ path: name.includes(':') ? name : `saves:${name}`, args, format: 'json' })
+  const write = args => new TextEncoder().encode(JSON.stringify({ path: name.includes(':') ? name : `saves:${name}`, args, format: 'json' }))
+  const fits = body => body.length < MAX_KEEPALIVE
+  let body = write(args)
+  if (leaving && args.data && !fits(body)) {
+    const packed = write({ ...args, data: pack(args.data), packed: true })
+    if (fits(packed)) body = packed
+  }
   const response = await fetch(`${STORE}/api/${QUERIES.includes(name) ? 'query' : 'mutation'}`, {
-    method: 'POST', headers: { 'content-type': 'application/json', ...(pass && { authorization: `Bearer ${pass}` }) }, body, keepalive: leaving && body.length < MAX_KEEPALIVE, signal,
+    method: 'POST', headers: { 'content-type': 'application/json', ...(pass && { authorization: `Bearer ${pass}` }) }, body, keepalive: leaving && fits(body), signal,
   })
   const answer = await response.json()
   if (answer.status !== 'success') throw Object.assign(new Error(answer.errorData ?? 'The save store could not answer.'), { refused: answer.errorData })
