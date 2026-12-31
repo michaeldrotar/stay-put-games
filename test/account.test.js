@@ -208,6 +208,33 @@ test('a player who plays on while their choice is being saved keeps the save the
   assert.deepEqual(phone.at('1'), ['a', 'pc'])
 })
 
+test('a player who carries on after an answer got lost isn’t asked about their own save', async () => {
+  const { device } = setUp(), pc = device(), phone = device()
+  await pc.check('ada')
+  pc.answers = false
+  for (const step of ['a', 'b', 'c']) {
+    pc.play('1', step)
+    await assert.rejects(pc.send('ada'))
+  }
+  pc.answers = true
+  pc.play('1', 'd')
+  assert.equal(await pc.check('ada'), 'saved')
+  assert.deepEqual([pc.at('1'), pc.at('2'), pc.asked], [['a', 'b', 'c', 'd'], null, 0])
+
+  // What another device did after that is still something to ask about.
+  await phone.check('ada')
+  pc.answers = false
+  pc.play('1', 'e')
+  await assert.rejects(pc.send('ada'))
+  await phone.check('ada')
+  phone.play('1', 'phone')
+  await phone.send('ada')
+  pc.answers = true
+  pc.play('1', 'f')
+  assert.equal(await pc.check('ada'), 'waiting')
+  assert.equal(pc.asked, 1)
+})
+
 test('someone else signing in on the same device never mixes the saves', async () => {
   const { device } = setUp(), pc = device()
   pc.play('1', 'ada’s')
