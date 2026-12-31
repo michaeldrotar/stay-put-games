@@ -12,7 +12,7 @@ export default defineSchema({
   saves: defineTable({ ...save, data: v.optional(v.string()), revision: v.number(), day: v.number(), writes: v.number() })
     .index('by_user_game_slot', ['user', 'game', 'slot'])
     .index('by_game', ['game']),
-  // What a save replaced. `earlier` copies are routine. `replaced` ones hold progress that a player chose against, erased or restored over.
+  // What a save replaced. `earlier` copies are routine. `replaced` ones hold progress that a player chose against, erased or restored over, or that the new save doesn’t carry on from.
   copies: defineTable({ ...save, data: v.string(), why: v.union(v.literal('earlier'), v.literal('replaced')) })
     .index('by_user_game_slot_why', ['user', 'game', 'slot', 'why']),
   // Which version of the terms each player agreed to, and when. One row for each version.

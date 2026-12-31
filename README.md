@@ -204,6 +204,8 @@ To add a game:
 | `idle()` | Whether saves can be replaced now, such as on the title screen |
 | `describe(text)` | A short line that tells the player which save it is |
 | `progress(text)` | Optional. The part of a save that matters, such as everything except the play time. If only the rest differs, nothing is sent and nobody is asked. |
+| `score(text)` | Optional. A number that only goes up as the player gets further, such as finished runs. Leave out what can be spent, and time. |
+| `started(text)` | Optional. What tells one playthrough from every other, such as when it was started |
 | `choose({ slot, here, online, savedAt })` | Asks which of two versions to use. Gives `'here'`, `'online'`, or nothing to ask later. |
 | `adopt(texts)` | Asks whether a new account should start with a copy of what another account saved on this device |
 
@@ -218,6 +220,7 @@ Nobody loses progress:
 
 - A guest's save goes into their account when they sign in. If the account already has another one there, it moves to an empty slot.
 - When two devices both moved on, the player chooses. The other version is kept, and can be restored from [the account page](public/account/index.html).
+- When a save has a lower `score` than the one it replaces, or another `started`, the one it replaces is kept in the same way.
 - When someone else signs in on the same device, the saves there are put aside until their player is back.
 
 The store keeps the last 10 replaced versions of each save, and one earlier copy from each of the last 3 days it changed.

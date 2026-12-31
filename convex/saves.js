@@ -63,7 +63,7 @@ export const pull = query({
 })
 
 // Saves over revision `base`. If something newer is there, nothing changes and `newer` holds it.
-// `chosen` means the player picked this over what was there, so that is kept.
+// `chosen` means the player picked this over what was there, or it didn’t carry on from it, so that is kept.
 export const push = mutation({
   args: { ...place, ...content, base: v.number(), chosen: v.optional(v.boolean()) },
   handler: async (ctx, { base, chosen, ...next }) => {
