@@ -31,6 +31,12 @@ test('A browser that has the video already is told so', async () => {
   assert.equal((await ask('/parallax-ascension/demo.mp4', { headers: { 'If-None-Match': '"1"' } })).status, 304)
 })
 
+test('Browsers keep a video for good at the address of its version, and check any other address each time', async () => {
+  const keep = async (path) => (await ask(path)).headers.get('Cache-Control')
+  assert.match(await keep('/parallax-ascension/demo.mp4?v=1'), /max-age=31536000/)
+  for (const path of ['/parallax-ascension/demo.mp4', '/parallax-ascension/demo.mp4?v=2']) assert.equal(await keep(path), 'no-cache')
+})
+
 test('Nothing else is served, or looked up in the bucket', async () => {
   reads = 0
   for (const path of ['/', '/parallax-ascension', '/parallax-ascension/other.mp4', '/../demo.mp4']) assert.equal((await ask(path)).status, 404)

@@ -6,7 +6,8 @@ export default {
   async fetch(request, { MEDIA }) {
     const headers = new Headers({ 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes' })
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers })
-    const [, key] = new URL(request.url).pathname.match(FILE) ?? []
+    const { pathname, searchParams } = new URL(request.url)
+    const [, key] = pathname.match(FILE) ?? []
     let file = null
     try {
       if (key) file = request.method === 'HEAD' ? await MEDIA.head(key) : await MEDIA.get(key, { range: request.headers, onlyIf: request.headers })
@@ -16,7 +17,9 @@ export default {
     if (!file) return new Response(null, { status: 404, headers })
     file.writeHttpMetadata(headers)
     headers.set('ETag', file.httpEtag)
-    headers.set('Cache-Control', 'public, max-age=3600')
+    // An address with the current version never gets anything else. Without one, browsers ask each time whether theirs is still current.
+    const lasting = file.httpEtag === `"${searchParams.get('v')}"`
+    headers.set('Cache-Control', lasting ? 'public, max-age=31536000, immutable' : 'no-cache')
     if (request.method === 'HEAD') {
       headers.set('Content-Length', file.size)
       return new Response(null, { headers })

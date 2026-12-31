@@ -351,6 +351,8 @@ npm run videos -- skip parallax-ascension    # leaves the old one there until th
 npm run usage                                # what Cloudflare has counted against its free amounts
 ```
 
+After `keep`, run `npm run deploy`. It puts the version of each video in its address on the homepages, such as `demo.mp4?v=d03ccf47`, so browsers keep a video for good and still get a new one the next time the page is loaded. An address without a version, as on michaeldrotar.com, is checked on every load.
+
 A game is recorded only when its code has changed. If the new video looks the same as the one on the homepage, nothing is replaced. If it looks different, the command makes a picture of both to compare, and waits for `keep` or `skip`.
 
 Everything stays within Cloudflare's free amounts. The Worker stops for the day after 100,000 requests, and `keep` refuses once 5 of the free 10 GB are used. `npm run usage` marks anything past half with LOOK.

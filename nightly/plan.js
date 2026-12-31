@@ -1,7 +1,8 @@
-/** Whether to publish a site. A commit that was published before and isn't live either failed or was rolled back, so only a person asking brings it back. */
-export function plan({ main, live, deployments, asked }) {
+/** Whether to publish a site. `outdated` means that a video on it was replaced. A commit that was published before and isn't live either failed or was rolled back, so only a person asking brings it back. */
+export function plan({ main, live, deployments, asked, outdated }) {
   const commit = ({ meta } = {}) => meta?.commit ?? meta?.githubCommitSha
   const short = main.slice(0, 7)
+  if (commit(live ?? {}) === main && outdated) return { main, deploy: true, say: 'a new video is waiting' }
   if (commit(live ?? {}) === main) return { main, deploy: false, say: `up to date at ${short}` }
   const before = deployments.find((deployment) => commit(deployment) === main)
   if (before && !asked) return { main, deploy: false, say: `${short} was tried before (${before.state}) and isn't live, so it needs a look` }

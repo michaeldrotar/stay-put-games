@@ -4,12 +4,13 @@
 //   npm run deploy -- --check                only says what is waiting
 // Needs to be signed in to Vercel: npx vercel login
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { pick } from './sites.js'
 import { liveProblems, plan } from './plan.js'
+import { outdated, stamp } from './versions.js'
 
 const VERCEL = 'vercel@69.10.0'
 const TEAM = 'michael-drotars-projects'
@@ -34,11 +35,12 @@ const { projects } = await api('/v9/projects?limit=100')
 async function look(site) {
   const project = projects.find(({ name }) => name === site.project)
   if (!project) throw new Error(`Vercel has no project called ${site.project}`)
-  const [{ stdout }, { deployments }] = await Promise.all([
+  const [{ stdout }, { deployments }, page] = await Promise.all([
     git('ls-remote', `https://github.com/michaeldrotar/${site.name}`, 'refs/heads/main'),
     api(`/v6/deployments?projectId=${project.id}&target=production&limit=50`),
+    fetch(site.url).then((response) => response.text(), () => ''),
   ])
-  return { site, before: project.targets?.production?.url, ...plan({ main: stdout.split('\t')[0], live: project.targets?.production, deployments, asked: names.length > 0 }) }
+  return { site, before: project.targets?.production?.url, ...plan({ main: stdout.split('\t')[0], live: project.targets?.production, deployments, asked: names.length > 0, outdated: await outdated(page) }) }
 }
 
 /** Builds the latest commit first, and then switches the site's address over to it. */
@@ -47,6 +49,12 @@ async function publish(site) {
   try {
     await git('-c', 'core.autocrlf=false', 'clone', '--quiet', '--depth', '1', `https://github.com/michaeldrotar/${site.name}`, folder)
     const commit = (await git('-C', folder, 'rev-parse', 'HEAD')).stdout.trim()
+    for (const page of (await git('-C', folder, 'ls-files', '*.html')).stdout.split('\n').filter(Boolean)) {
+      const file = join(folder, page)
+      const text = await readFile(file, 'utf8')
+      const stamped = await stamp(text)
+      if (stamped !== text) await writeFile(file, stamped)
+    }
     // From the site's own folder: --cwd would still use the vercel.json of the folder this runs in.
     const { stdout } = await vercelIn(folder, 'deploy', '--prod', '--skip-domain', '--yes', '--archive', 'tgz', '--project', site.project, '--meta', `commit=${commit}`)
     const [address] = stdout.match(/https:\/\/[a-z0-9-]+\.vercel\.app/) ?? []
