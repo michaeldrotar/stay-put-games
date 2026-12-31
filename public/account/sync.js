@@ -28,7 +28,8 @@ export function createSync(game, store, box = localStorage) {
   const load = () => {
     let state
     try { state = JSON.parse(box.getItem(KEY)) } catch { /* Damaged, so everything is compared again. */ }
-    return { user: null, saves: {}, aside: {}, ...state }
+    const { user = null, saves = {}, aside = {} } = state ?? {}
+    return { user, saves, aside }
   }
   const change = update => {
     const state = load()

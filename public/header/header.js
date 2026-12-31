@@ -3,7 +3,8 @@
 
 const session = import(new URL('../account/session.js', import.meta.url))
 session.catch(() => {})
-const KEY = 'stay-put-account' // Who was signed in here last, so their name is there at once the next time.
+// Who was signed in here last, so their name is there at once the next time. account/sync.js keeps its own notes in `stay-put-account`.
+const KEY = 'stay-put-player'
 
 const HTML = `<style>
 * { box-sizing: border-box }
