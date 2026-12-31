@@ -34,7 +34,7 @@ function setUp() {
       read: slot => saves.get(slot) === 'damaged' ? undefined : saves.get(slot) ?? null,
       write(slot, data) { if (data === null) saves.delete(slot); else saves.set(slot, data); return true },
       describe: data => `Did ${JSON.parse(data).length}`,
-      choose: async () => { self.asked++; return self.choice },
+      choose: async () => { self.asked++; self.onChoose?.(); return self.choice },
       adopt: async () => { self.asked++; return self.bring },
     }
     const sync = createSync(game, async (name, args) => {
@@ -183,6 +183,29 @@ test('nothing changes on the device while the game is busy', async () => {
   pc.idle = false
   assert.equal(await pc.check('ada'), 'waiting')
   assert.deepEqual(pc.at('1'), ['a'])
+})
+
+test('a player who plays on while their choice is being saved keeps the save they chose', async () => {
+  const { device } = setUp(), pc = device(), phone = device()
+  pc.play('1', 'a')
+  await pc.check('ada')
+  await phone.check('ada')
+  pc.play('1', 'pc')
+  await pc.send('ada')
+  phone.play('1', 'phone')
+  phone.choice = 'online'
+  let saved
+  phone.onChoose = () => { phone.delay = new Promise(resolve => { saved = resolve }) }
+  const checking = phone.check('ada')
+  while (!saved) await new Promise(resolve => setTimeout(resolve))
+  phone.onChoose = undefined
+  phone.idle = false
+  saved()
+  assert.equal(await checking, 'waiting')
+  assert.deepEqual(phone.at('1'), ['a', 'phone'])
+  phone.idle = true
+  assert.equal(await phone.check('ada'), 'saved')
+  assert.deepEqual(phone.at('1'), ['a', 'pc'])
 })
 
 test('someone else signing in on the same device never mixes the saves', async () => {
