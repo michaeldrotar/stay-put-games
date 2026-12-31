@@ -1,6 +1,6 @@
 // The holidays page: when each one comes, and how many days around it it lasts in the games.
 import { store } from '../../account/session.js'
-import { DAY, HOLIDAYS, MAX_DAYS, choices, times } from '../../holidays/holidays.js'
+import { DAY, HOLIDAYS, MAX_DAYS, times } from '../../holidays/holidays.js'
 import { admin } from '../admin.js'
 
 const $ = id => document.getElementById(id)
@@ -9,10 +9,10 @@ const PAUSE = 700 // Someone who uses the keyboard has let go once it's been sti
 const format = options => { const { format } = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }); return format }
 const FULL = format({ weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }), SHORT = format({ month: 'short', day: 'numeric' }), MONTH = format({ month: 'short' })
 
-// `saved` is what the games get, and `draft` what the page shows. Both hold the days before and after each holiday.
+// `saved` is what the games get, and `draft` what the page shows. Both hold the days before and after each holiday, or nothing for one that was never set.
 let saved, draft, rows = []
-const both = settings => Object.fromEntries(IDS.map(id => [id, choices(id, settings)]))
-const same = (a, b) => a.before === b.before && a.after === b.after
+const UNSET = { before: 0, after: 0 }
+const same = (a, b) => a?.before === b?.before && a?.after === b?.after
 
 // The calendar days behind the moments: the first begins 14 hours before it does in UTC, and the last ends 12 hours after.
 const firstDay = ({ starts }) => starts + 14 * DAY / 24
@@ -64,18 +64,18 @@ function makeRow(id) {
   let timer, failed = false, back, last = 'before'
 
   function show(all, now) {
-    const holiday = all.find(holiday => holiday.id === id), days = draft[id]
+    const days = draft[id] ?? UNSET, holiday = all.find(holiday => holiday.id === id) ?? times(id, { [id]: days }, now)[0]
     for (const name of ['before', 'after']) {
       inputs[name].value = days[name]
       dots[name].forEach((dot, i) => dot.classList.toggle('lit', i < days[name]))
     }
-    const on = holiday.starts <= now, others = all.filter(other => other !== holiday && other.starts < holiday.ends && holiday.starts < other.ends)
+    const on = !!draft[id] && holiday.starts <= now, others = !draft[id] ? [] : all.filter(other => other !== holiday && other.starts < holiday.ends && holiday.starts < other.ends)
     item.classList.toggle('on', on)
     $$('.tag').hidden = !on
     $$('.date').textContent = FULL(Date.parse(holiday.day))
     const length = days.before + 1 + days.after
-    $$('.span').textContent = `${span(holiday)}, ${length} ${length === 1 ? 'day' : 'days'}`
-    $$('.year').replaceChildren(...bars(firstDay(holiday), lastDay(holiday)), ...others.flatMap(other => {
+    $$('.span').textContent = draft[id] ? `${span(holiday)}, ${length} ${length === 1 ? 'day' : 'days'}` : 'Off until you set it'
+    $$('.year').replaceChildren(...draft[id] ? bars(firstDay(holiday), lastDay(holiday)) : [], ...others.flatMap(other => {
       const [from, to] = shared(holiday, other)
       return from > to ? [] : bars(from, to, 'both')
     }))
@@ -97,8 +97,9 @@ function makeRow(id) {
 
   function change(name, days) {
     last = name
-    if (draft[id][name] === days) return
-    draft[id] = { ...draft[id], [name]: days }
+    const current = draft[id] ?? UNSET
+    if (current[name] === days) return
+    draft[id] = { ...current, [name]: days }
     update()
   }
   // Sends the days to the games. `undoing` puts back what was there, and that can't be undone again.
@@ -112,11 +113,11 @@ function makeRow(id) {
     const wanted = draft[id], before = saved[id]
     try {
       const settings = await alone(() => store('holidays:change', { holiday: id, ...wanted }))
-      saved[id] = choices(id, settings)
+      saved[id] = settings[id]
       failed = false
       back = before
       const { starts, ends } = times(id, { [id]: wanted }, Date.now())[0]
-      say(`${undoing ? 'Undone' : 'Saved'}. ${name} is ${span({ starts, ends })}. Games have it within a minute.`, { undo: !undoing })
+      say(`${undoing ? 'Undone' : 'Saved'}. ${name} is ${span({ starts, ends })}. Games have it within a minute.`, { undo: !undoing && !!before })
     } catch (error) {
       failed = true
       back = saved[id]
@@ -170,8 +171,8 @@ function update() {
 async function open() {
   try {
     const settings = await store('holidays:settings')
-    saved = both(settings)
-    draft = both(settings)
+    saved = { ...settings }
+    draft = { ...settings }
   } catch {
     $('problem').hidden = false
     return

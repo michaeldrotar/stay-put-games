@@ -207,10 +207,13 @@ test('the admin pages are only there for an admin, and on this computer', async 
   await nothing(admin)
 })
 
-// The holidays page with a pointer that drags one side of a holiday to a number of days.
-async function openHolidays(t, now, options = {}) {
+// The days before and after each holiday that the store has.
+const DAYS = { 'new-year': [2, 2], valentines: [2, 0], 'st-patricks': [2, 0], easter: [7, 1], perseids: [2, 2], halloween: [14, 1], thanksgiving: [3, 3], christmas: [24, 1] }
+// The holidays page with a pointer that drags one side of a holiday to a number of days. `unset` is a holiday that the store has no days for.
+async function openHolidays(t, now, { unset, ...options } = {}) {
   const site = await open(t, { site: 'https://www.stayputgames.com', roles: ['admin'], ...options }), { page, ada } = site
   await page.clock.setFixedTime(new Date(now))
+  for (const [holiday, [before, after]] of Object.entries(DAYS)) if (holiday !== unset) await ada.mutation(api.holidays.change, { holiday, before, after })
   await site.start('/admin/holidays')
   const row = name => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: new RegExp(`^${name}( On now)?$`) }) })
   const place = async (label, days) => {
@@ -225,7 +228,7 @@ async function openHolidays(t, now, options = {}) {
     await page.mouse.move(...await place(label, to), { steps: 4 })
   }
   const text = async name => (await row(name).innerText()).replace(/\s+/g, ' ').replace(/ Days before .* Days after \S+( Year| Easter)?/, '').trim()
-  return { ...site, row, place, drag, text, settings: () => ada.query(api.holidays.settings, {}) }
+  return { ...site, row, place, drag, text, saved: async holiday => { const days = (await ada.query(api.holidays.settings, {}))[holiday]; return days && [days.before, days.after] } }
 }
 
 test('an admin sees every holiday from January to December', async t => {
@@ -239,7 +242,7 @@ test('an admin sees every holiday from January to December', async t => {
 })
 
 test('dragging the dots sets how many days a holiday lasts', async t => {
-  const { page, place, drag, text, settings, accessible } = await openHolidays(t, '2027-06-01T18:00Z')
+  const { page, place, drag, text, saved, accessible } = await openHolidays(t, '2027-06-01T18:00Z')
   const tops = () => page.getByRole('listitem').evaluateAll(all => all.map(item => item.getBoundingClientRect().top + scrollY))
   await place('Days after Christmas', 1)
   const before = await tops()
@@ -249,39 +252,51 @@ test('dragging the dots sets how many days a holiday lasts', async t => {
   await page.mouse.move(...await place('Days after Christmas', 30))
   assert.match(await text('Christmas'), /Overlaps New Year, Dec 30 – Jan 3\.$/)
   assert.deepEqual(await tops(), before, 'nothing moves')
-  assert.deepEqual(await settings(), {}, 'nothing is saved before letting go')
+  assert.deepEqual(await saved('christmas'), [24, 1], 'nothing is saved before letting go')
   await page.mouse.move(...await place('Days after Christmas', 8))
   await page.mouse.up()
   await page.getByText('Saved. Christmas is Dec 1 – Jan 2.').waitFor()
-  assert.deepEqual(await settings(), { christmas: { after: 8 } })
+  assert.deepEqual(await saved('christmas'), [24, 8])
   await accessible('saved')
   await page.getByRole('button', { name: 'Undo' }).press('Enter')
   await page.getByText('Undone. Christmas is Dec 1 – 26.').waitFor()
-  assert.deepEqual(await settings(), {})
+  assert.deepEqual(await saved('christmas'), [24, 1])
   assert.equal(await page.evaluate(() => document.activeElement.id), 'christmas-after')
 
   // Back to the square is zero, and so is anything on its other side.
   await drag('Days before Western Easter', 7, -4)
   await page.mouse.up()
   await page.getByText('Saved. Western Easter is Apr 16 – 17.').waitFor()
-  assert.deepEqual(await settings(), { easter: { before: 0 } })
+  assert.deepEqual(await saved('easter'), [0, 1])
+})
+
+test('a holiday that was never set is off until its days are', async t => {
+  const { page, drag, text, saved, accessible } = await openHolidays(t, '2027-10-31T18:00Z', { unset: 'halloween' })
+  await page.getByRole('heading', { name: 'Halloween' }).waitFor()
+  assert.equal(await text('Halloween'), 'Halloween Sun, Oct 31, 2027 Off until you set it')
+  await accessible('never set')
+  await drag('Days before Halloween', 0, 3)
+  await page.mouse.up()
+  await page.getByText('Saved. Halloween is Oct 28 – 31.').waitFor()
+  assert.deepEqual(await saved('halloween'), [3, 0])
+  assert.match(await text('Halloween'), /^Halloween On now Sun, Oct 31, 2027 Oct 28 – 31, 4 days/)
 })
 
 test('the days can be set with the keyboard', async t => {
-  const { page, settings } = await openHolidays(t, '2027-06-01T18:00Z')
+  const { page, saved } = await openHolidays(t, '2027-06-01T18:00Z')
   const slider = page.getByLabel('Days before Halloween')
   await slider.focus()
   // The days before are on the left, so that is where more of them are.
   for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowRight']) await page.keyboard.press(key)
   await page.getByText('Saved. Halloween is Oct 16 – Nov 1.').waitFor()
-  assert.deepEqual(await settings(), { halloween: { before: 15 } })
+  assert.deepEqual(await saved('halloween'), [15, 1])
   await page.keyboard.press('Home')
   await page.keyboard.press('Tab')
   await page.getByText('Saved. Halloween is Oct 31 – Nov 1.').waitFor()
 })
 
 test('a finger drags the dots sideways and scrolls the page up and down', async t => {
-  const { page, place, settings } = await openHolidays(t, '2027-06-01T18:00Z')
+  const { page, place, saved } = await openHolidays(t, '2027-06-01T18:00Z')
   const fingers = await page.context().newCDPSession(page), touch = (type, ...at) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] })
   await fingers.send('Emulation.setTouchEmulationEnabled', { enabled: true })
   const [x, y] = await place('Days after Western Easter', 20), scrolled = await page.evaluate(() => scrollY)
@@ -296,11 +311,11 @@ test('a finger drags the dots sideways and scrolls the page up and down', async 
   for (let i = 1; i <= 10; i++) await touch('touchMove', from + (to - from) * i / 10, height)
   await touch('touchEnd')
   await page.getByText('Saved. Western Easter').waitFor()
-  assert.deepEqual(await settings(), { easter: { after: 10 } })
+  assert.deepEqual(await saved('easter'), [7, 10])
 })
 
 test('the holidays page says when the store can’t be reached, and when a change isn’t saved', async t => {
-  const { page, drag, text, settings, accessible } = await openHolidays(t, '2027-06-01T18:00Z')
+  const { page, drag, text, saved, accessible } = await openHolidays(t, '2027-06-01T18:00Z')
   await page.getByRole('heading', { name: 'Halloween' }).waitFor()
   await page.route('**/api/query', route => route.abort())
   await page.reload()
@@ -326,5 +341,5 @@ test('the holidays page says when the store can’t be reached, and when a chang
   await page.unroute('**/api/mutation')
   await page.getByRole('button', { name: 'Try again' }).click()
   await page.getByText('Saved. Halloween').waitFor()
-  assert.deepEqual(await settings(), { halloween: { after: 5 } })
+  assert.deepEqual(await saved('halloween'), [14, 5])
 })
