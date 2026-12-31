@@ -37,15 +37,17 @@ export function openAccount(game, onChange) {
     if (again) { again = false; check() }
   }
   function check() {
+    if (expected) return connect()
     return run(async user => {
       const result = await sync.check(user)
       checked = Date.now()
       return result
     })
   }
-  const send = () => run(async user => await sync.sendChanges(user) ? 'saved' : sync.check(user))
+  const send = () => user ? run(async user => await sync.sendChanges(user) ? 'saved' : sync.check(user)) : check()
+  // The page may be gone in a moment, so this doesn't wait for anything else that is going on.
   function leave() {
-    if (!user || busy || leaving) return
+    if (!user || leaving) return
     leaving = true
     sync.sendChanges(user, true).catch(() => {}).finally(() => { leaving = false })
   }
@@ -56,6 +58,14 @@ export function openAccount(game, onChange) {
     show(null)
     check()
   }).catch(error => { following = undefined; throw error })
+  // For someone who signed in before. If sign-in can't load, the next check tries again.
+  function connect() {
+    show('saving')
+    return follow().catch(error => {
+      console.warn('Stay Put Games account:', error)
+      show('offline')
+    })
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) leave()
@@ -64,10 +74,7 @@ export function openAccount(game, onChange) {
   addEventListener('pagehide', leave)
   addEventListener('online', () => check())
   setInterval(() => { if (!document.hidden) send() }, EVERY)
-  if (expected) {
-    show('saving')
-    follow().catch(() => show('offline'))
-  }
+  if (expected) connect()
 
   return {
     // Whether someone's account was used on this device before, so a signed-out player can be told that saving online stopped.

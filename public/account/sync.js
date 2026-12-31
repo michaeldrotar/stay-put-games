@@ -144,6 +144,9 @@ export function createSync(game, store, box = localStorage) {
       const rows = Object.fromEntries((await store('pull', { game: game.id, have })).map(row => [row.slot, row]))
       let status = 'saved'
       for (const slot of slots) {
+        // A save that was sent while the rows were on their way is newer than its row.
+        const { revision = 0 } = load().saves[slot] ?? {}
+        if (revision > (have[slot] ?? 0)) rows[slot] = { slot, revision }
         let result = rows[slot]
         // Another device can save at the same moment, so this looks again a few times.
         for (let tries = 0; tries < 4; tries++) {
