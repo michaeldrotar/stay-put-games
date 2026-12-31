@@ -2,4 +2,5 @@
 // `slots` names the saves a game has, and `play` is where the account page sends people.
 export const GAMES = {
   riftwright: { name: 'Riftwright', play: 'https://riftwright.stayputgames.com/play', slots: ['1', '2', '3'] },
+  'parallax-ascension': { name: 'Parallax Ascension', play: 'https://parallaxascension.stayputgames.com/play', slots: ['1'] },
 }
