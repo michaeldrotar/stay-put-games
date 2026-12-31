@@ -43,15 +43,30 @@ export function createSync(game, store, box = localStorage) {
   // Whether a save can be what became of the one in the account. Otherwise the account keeps that one too.
   const carriesOn = (base, data) => (!game.score || game.score(data) >= base.score) && (!game.started || game.started(data) === base.started)
   const forget = slot => change(state => { delete state.saves[slot] })
-  const isSent = (slot, data = game.read(slot), base = load().saves[slot]) => data === undefined || (base ? base.mark === mark(data) : data === null)
+  const isSent = (slot, data = game.read(slot), base = load().saves[slot]) => data === undefined || (base?.revision ? base.mark === mark(data) : data === null)
+
+  // The answer to a save can get lost, such as when the page closes. So each slot also notes what it `tried` to send since the last answer.
+  // It's only there to ask fewer questions, so a device without room for it still sends.
+  const noteTry = (slot, data) => { try { change(state => {
+    const held = state.saves[slot] ??= { revision: 0 }, tried = mark(data)
+    held.tried = [...(held.tried ?? []).filter(other => other !== tried).slice(-19), tried]
+  }) } catch { /* No room. */ } }
+  // Whether the account's `row` came from this device after all. Then it counts as answered.
+  function isOwn(slot, { revision, data = null }) {
+    const held = load().saves[slot]
+    if (held?.revision === revision || !held?.tried?.includes(mark(data))) return false
+    remember(slot, revision, data)
+    return true
+  }
 
   // Sends what is on this device. Gives what the account holds instead, if that is newer than revision `base`.
   async function send(slot, base, { chosen, leaving } = {}) {
     const { user, saves: { [slot]: held } } = load(), data = game.read(slot), at = { game: game.id, slot, base }
+    noteTry(slot, data)
     const { newer, revision } = data === null
       ? await store('erase', at, leaving)
       : await store('push', { ...at, data, version: game.version, note: game.describe(data).slice(0, 80), ...((chosen || held && !carriesOn(held, data)) && { chosen: true }) }, leaving)
-    if (newer) return newer
+    if (newer) return load().user === user && isOwn(slot, newer) ? send(slot, newer.revision, { chosen, leaving }) : newer
     remember(slot, revision, data, user)
   }
 
@@ -64,6 +79,7 @@ export function createSync(game, store, box = localStorage) {
 
   // Brings one save together with its `row` in the account. Gives the row again if that changed in the meantime, or why it has to wait.
   async function settle(slot, row, rows) {
+    if (row) isOwn(slot, row)
     const here = game.read(slot), base = load().saves[slot], sent = isSent(slot, here, base)
     if (here === undefined) return 'unreadable'
     if (!row) {
@@ -79,7 +95,7 @@ export function createSync(game, store, box = localStorage) {
     if (sent || here === null) return take(slot, row) ? undefined : 'unreadable'
 
     // Both have progress. If this device's save was never in the account, both can stay when there is room.
-    const free = !base && slots.find(other => other !== slot && game.read(other) === null && (rows[other]?.gone ?? true))
+    const free = !base?.revision && slots.find(other => other !== slot && game.read(other) === null && (rows[other]?.gone ?? true))
     if (free) {
       if (!game.write(free, here)) return 'unreadable'
       if (!take(slot, row)) { game.write(free, null); return 'unreadable' }
