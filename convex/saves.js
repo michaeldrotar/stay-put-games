@@ -1,11 +1,10 @@
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import { internalMutation, mutation, query } from './_generated/server.js'
-import { GAMES } from '../public/account/games.js'
+import { GAMES, MAX_DATA } from '../public/account/games.js'
 import { TERMS } from '../public/account/terms.js'
 
 const DAY = 86_400_000
-const MAX_DATA = 200_000
 const MAX_NOTE = 80
 const MAX_WRITES = 1000 // a day, for each save
 const KEEP = { earlier: 3, replaced: 10 } // for each save

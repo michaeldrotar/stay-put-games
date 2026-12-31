@@ -3,3 +3,6 @@
 export const GAMES = {
   riftwright: { name: 'Riftwright', play: 'https://riftwright.stayputgames.com/play', slots: ['1', '2', '3'] },
 }
+
+// The longest save that the store takes.
+export const MAX_DATA = 200_000

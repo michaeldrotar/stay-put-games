@@ -209,7 +209,7 @@ To add a game:
 | `choose({ slot, here, online, savedAt })` | Asks which of two versions to use. Gives `'here'`, `'online'`, or nothing to ask later. |
 | `adopt(texts)` | Asks whether a new account should start with a copy of what another account saved on this device |
 
-`status` is `saving`, `saved`, `offline`, `waiting`, `outdated` (the game has to be reloaded), `unreadable` or `null`. [Riftwright](https://github.com/michaeldrotar/riftwright/blob/main/src/ui/online.tsx) is an example.
+`status` is `saving`, `saved`, `offline`, `waiting`, `outdated` (the game has to be reloaded), `unreadable`, `large` (a save is over 200,000 characters, so it's only on the device) or `null`. For one that the game doesn't know, say the same as for `offline`. [Riftwright](https://github.com/michaeldrotar/riftwright/blob/main/src/ui/online.tsx) is an example.
 
 The script's notes on what the account holds are in the JSON in `localStorage['stay-put-account']`. A game can delete a slot from its `saves`, before it calls `check()`:
 
