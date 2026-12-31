@@ -118,8 +118,8 @@ test('the store turns down what makes no sense', async t => {
   await refuses(admin.mutation(api.holidays.change, { holiday: 'toString', before: 1, after: 1 }), /no such holiday/)
 })
 
-test('any site can read the settings, and keep them for a while', async t => {
+test('any site can read the settings, which only servers keep, for a minute', async t => {
   const { headers } = await setUp(t).store.fetch('/holidays')
   assert.equal(headers.get('access-control-allow-origin'), '*')
-  assert.match(headers.get('cache-control'), /public, max-age=300/)
+  assert.equal(headers.get('cache-control'), 'public, max-age=0, s-maxage=60')
 })

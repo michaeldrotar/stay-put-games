@@ -25,12 +25,12 @@ http.route({
     return new Response(null, { status: 204 })
   }),
 })
-// Every game asks for this, so browsers and the site's own servers each keep it for 5 minutes.
+// Every game asks for this, so the site's own servers keep it for a minute. Browsers always ask them, so that players who reload together see the same.
 http.route({
   path: '/holidays',
   method: 'GET',
   handler: httpAction(async ctx => Response.json(await ctx.runQuery(api.holidays.settings, {}), {
-    headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300, s-maxage=300' },
+    headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=0, s-maxage=60' },
   })),
 })
 export default http
