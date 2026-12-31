@@ -294,7 +294,7 @@ if (on.some(({ id }) => id === 'halloween')) showPumpkins()
 
 It gives `{ id, name, day, starts, ends }` for each holiday that is on now or starts within the next year, sorted by `starts`. `day` is a date such as `'2027-10-31'`, and the times are in milliseconds. Two holidays can be on at once. The IDs are `new-year`, `valentines`, `st-patricks`, `easter` (the Western one), `perseids`, `halloween`, `thanksgiving` (the US one) and `christmas`. To preview another date, pass its moment in milliseconds, as in `holidays(Date.parse('2027-10-31'))`.
 
-A holiday is on while it is one of its days anywhere in the world, so it starts and ends at the same moment for everybody. Holidays are only for players who are online: the list is empty when [the store](#deploy-the-store) can't be reached. If the script can't load, carry on without it.
+A holiday's days are whole days in UTC, so it starts and ends at the same moment for everybody: when its first day begins, and when its last day is over. Holidays are only for players who are online: the list is empty when [the store](#deploy-the-store) can't be reached. If the script can't load, carry on without it.
 
 [`/admin/holidays`](https://www.stayputgames.com/admin/holidays) shows when each holiday comes and changes how many days it lasts. Games have a change within a minute, the next time they load. The store keeps those days, and `holidays.js` knows the dates.
 
