@@ -1,7 +1,7 @@
 // Publishes sites from the latest `main` on GitHub, whatever is in this folder.
-//   npm run deploy                 every site whose main has something new
-//   npm run deploy -- parallax     this one now, even if this commit was tried before
-//   npm run deploy -- --check      only says what is waiting
+//   npm run deploy                           every site whose main has something new
+//   npm run deploy -- parallax-ascension     this one now, even if this commit was tried before
+//   npm run deploy -- --check                only says what is waiting
 // Needs to be signed in to Vercel: npx vercel login
 import { execFile } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -68,7 +68,8 @@ async function keepIfWorking({ site, before, commit }) {
   if (!problems.length) return true
   failed = true
   await vercel('rollback', `https://${before}`, '--yes')
-  const still = await liveProblems(site)
+  // That version can be from before the site moved, when the old addresses still had the game itself.
+  const still = await liveProblems({ ...site, old: [] })
   console.log(`${site.name}: ${commit.slice(0, 7)} was taken back, because ${problems.join(', and ')}. ${still.length ? `IT IS STILL BROKEN: ${still.join(', and ')}` : 'The version from before is live again'}`)
   return false
 }

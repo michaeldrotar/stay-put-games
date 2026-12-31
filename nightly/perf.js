@@ -1,6 +1,6 @@
 // Measures how hard the games work the computer.
-//   npm run perf                 every game whose main has changed since the last time, against that version
-//   npm run perf -- parallax     what is on main now
+//   npm run perf                           every game whose main has changed since the last time, against that version
+//   npm run perf -- parallax-ascension     what is on main now
 // Needs the installed Chrome. Watts need a Mac with an Apple chip.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

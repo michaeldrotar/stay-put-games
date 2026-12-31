@@ -10,7 +10,7 @@ const MEDIA = {
   head: async () => describe,
   async get(key, { range, onlyIf }) {
     reads++
-    if (key !== 'parallax/demo.mp4') return null
+    if (key !== 'parallax-ascension/demo.mp4') return null
     if (onlyIf.get('If-None-Match') === '"1"') return describe
     const [, from] = range.get('Range')?.match(/bytes=(\d+)-/) ?? []
     if (from >= video.length) throw new Error('The requested range is not satisfiable')
@@ -20,20 +20,20 @@ const MEDIA = {
 const ask = (path, options) => worker.fetch(new Request(`https://x.test${path}`, options), { MEDIA })
 
 test('A video comes whole, or from the part a browser asks for', async () => {
-  const whole = await ask('/parallax/demo.mp4')
+  const whole = await ask('/parallax-ascension/demo.mp4')
   assert.deepEqual([whole.status, whole.headers.get('Content-Type'), await whole.text()], [200, 'video/mp4', video])
-  const part = await ask('/parallax/demo.mp4', { headers: { Range: 'bytes=8-' } })
+  const part = await ask('/parallax-ascension/demo.mp4', { headers: { Range: 'bytes=8-' } })
   assert.deepEqual([part.status, part.headers.get('Content-Range'), await part.text()], [206, 'bytes 8-12/13', 'video'])
-  assert.equal((await ask('/parallax/demo.mp4', { headers: { Range: 'bytes=99-' } })).status, 416)
+  assert.equal((await ask('/parallax-ascension/demo.mp4', { headers: { Range: 'bytes=99-' } })).status, 416)
 })
 
 test('A browser that has the video already is told so', async () => {
-  assert.equal((await ask('/parallax/demo.mp4', { headers: { 'If-None-Match': '"1"' } })).status, 304)
+  assert.equal((await ask('/parallax-ascension/demo.mp4', { headers: { 'If-None-Match': '"1"' } })).status, 304)
 })
 
 test('Nothing else is served, or looked up in the bucket', async () => {
   reads = 0
-  for (const path of ['/', '/parallax', '/parallax/other.mp4', '/../demo.mp4']) assert.equal((await ask(path)).status, 404)
-  assert.equal((await ask('/parallax/demo.mp4', { method: 'PUT', body: 'x' })).status, 405)
+  for (const path of ['/', '/parallax-ascension', '/parallax-ascension/other.mp4', '/../demo.mp4']) assert.equal((await ask(path)).status, 404)
+  assert.equal((await ask('/parallax-ascension/demo.mp4', { method: 'PUT', body: 'x' })).status, 405)
   assert.equal(reads, 0)
 })

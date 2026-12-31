@@ -141,13 +141,13 @@ Add `?intro` to the address to see it as a first-time visitor.
 
 Each game has a silent [demo video](#demo-videos) and a still. Describe the video in hidden text in [public/index.html](public/index.html). The video plays while someone points at the game, focuses one of the game's links, or scrolls it to the middle of a touch screen. It starts from the moment the still shows, set by `#t=` in its address when that isn't the first frame.
 
-A game's name links to its home page and Play goes straight into the game. A game can have one quieter button for its other main feature, such as Margin of Error's level editor.
+A game's name links to its home page and Play goes straight into the game. A game can have one quieter button for its other main feature, such as Book of Nope's level editor.
 
 [AGENTS.md](AGENTS.md) has this site's rules for feel and accessibility. [GAMES.md](GAMES.md) is the guide to making a game.
 
 ## Count visits and play
 
-[count.js](public/count.js) counts for every Stay Put Games site without cookies, and sends the counts to one [PostHog](https://us.posthog.com) project. Margin of Error and Bellamy have their own analytics, which send to the same project.
+[count.js](public/count.js) counts for every Stay Put Games site without cookies, and sends the counts to one [PostHog](https://us.posthog.com) project. Book of Nope and Bellamy have their own analytics, which send to the same project.
 
 To add a site at `*.stayputgames.com`:
 
@@ -168,7 +168,7 @@ A game adds its own events, and what it adds to `game_left`, without waiting for
 window.counting = () => ({ phase: 4 })
 ```
 
-Each says how many seconds had been `played` since the page opened. The game's README lists them: [Parallax](https://github.com/michaeldrotar/parallax#counting-visits-and-play), [Opposition](https://github.com/michaeldrotar/opposition#counting-visits-and-play), [Riftwright](https://github.com/michaeldrotar/riftwright#counting-visits-and-play).
+Each says how many seconds had been `played` since the page opened. The game's README lists them: [Parallax Ascension](https://github.com/michaeldrotar/parallax-ascension#counting-visits-and-play), [Parallax Duel](https://github.com/michaeldrotar/parallax-duel#counting-visits-and-play), [Riftwright](https://github.com/michaeldrotar/riftwright#counting-visits-and-play).
 
 A visitor has the same code on every site for one day, so PostHog can follow the way from this homepage into a game.
 
@@ -244,7 +244,7 @@ On `localhost`, sign-in uses Clerk's development copy. Use any address like `nam
 
 ### Deploy the store
 
-[Clerk](https://dashboard.clerk.com/apps/app_3NuR2ptxjwBrH4dUVbICN6luRey) handles sign-in for every game, and shares its accounts with Margin of Error. [Convex](https://dashboard.convex.dev) holds the saves, in a project of their own, with the rules in [convex/saves.js](convex/saves.js). Run `npx convex deploy` before pushing a change to them.
+[Clerk](https://dashboard.clerk.com/apps/app_3NuR2ptxjwBrH4dUVbICN6luRey) handles sign-in for every game, and shares its accounts with Book of Nope. [Convex](https://dashboard.convex.dev) holds the saves, in a project of their own, with the rules in [convex/saves.js](convex/saves.js). Run `npx convex deploy` before pushing a change to them.
 
 The live store needs two settings: `CLERK_JWT_ISSUER_DOMAIN`, which is `https://clerk.stayputgames.com`, and `CLERK_WEBHOOK_SIGNING_SECRET`, from a [Clerk webhook](https://dashboard.clerk.com/~/webhooks) for `user.deleted` that points to `/clerk-events` at the store's HTTP actions address. That deletes the saves of an account that is deleted anywhere.
 
@@ -268,9 +268,9 @@ What is only for admins is under `/admin`, here and in each game. [This site’s
 <body class="admin"><main data-admin hidden>…</main></body>
 ```
 
-A script can wait for `admin`, which it exports. The page’s own files are still public, so get anything private from a server that checks who is asking, as `browse` does. Margin of Error checks with its own database, and Bellamy has no accounts, so its stats are linked from this site’s page.
+A script can wait for `admin`, which it exports. The page’s own files are still public, so get anything private from a server that checks who is asking, as `browse` does. Book of Nope checks with its own database, and Bellamy has no accounts, so its stats are linked from this site’s page.
 
-Developer features outside `/admin`, such as Parallax’s `?dev`, follow the same rule. Ask `isAdmin()` from [is-admin.js](public/admin/is-admin.js), and if the answer is no, carry on as if the address had nothing extra in it. A game without accounts has them only in local copies.
+Developer features outside `/admin`, such as Parallax Ascension’s `?dev`, follow the same rule. Ask `isAdmin()` from [is-admin.js](public/admin/is-admin.js), and if the answer is no, carry on as if the address had nothing extra in it. A game without accounts has them only in local copies.
 
 ## Holidays
 
@@ -339,16 +339,16 @@ Yellow `#ffc83d`, night `#15171c`, cream `#f4efe4`.
 
 ## Demo videos
 
-Each game has one demo video. The game's own homepage, this one and michaeldrotar.com all play the same file, and nothing else does. A homepage that shows the game in another way, such as Parallax's, Margin of Error's and Bellamy's, needs no main video.
+Each game has one demo video. The game's own homepage, this one and michaeldrotar.com all play the same file, and nothing else does. A homepage that shows the game in another way, such as Parallax Ascension's, Book of Nope's and Bellamy's, needs no main video.
 
-Each game's repo has the script that records it, `npm run media`. The videos and stills are 960 × 540, except Opposition's, which are 1280 × 720. They are stored on Cloudflare and served by a [small Worker](media/worker.js) at `https://media.stayputgames.workers.dev/<repo name>/demo.mp4` and `demo.jpg`.
+Each game's repo has the script that records it, `npm run media`. The videos and stills are 960 × 540, except Parallax Duel's, which are 1280 × 720. They are stored on Cloudflare and served by a [small Worker](media/worker.js) at `https://media.stayputgames.workers.dev/<repo name>/demo.mp4` and `demo.jpg`. The folders `parallax`, `opposition` and `margin-of-error` stay for pages that still use those older names, and get no new videos.
 
 ```sh
-npm run videos                     # records every game whose main has something new
-npm run videos -- parallax         # records this one now
-npm run videos -- keep parallax    # puts the new video on the homepage
-npm run videos -- skip parallax    # leaves the old one there until the game changes again
-npm run usage                      # what Cloudflare has counted against its free amounts
+npm run videos                               # records every game whose main has something new
+npm run videos -- parallax-ascension         # records this one now
+npm run videos -- keep parallax-ascension    # puts the new video on the homepage
+npm run videos -- skip parallax-ascension    # leaves the old one there until the game changes again
+npm run usage                                # what Cloudflare has counted against its free amounts
 ```
 
 A game is recorded only when its code has changed. If the new video looks the same as the one on the homepage, nothing is replaced. If it looks different, the command makes a picture of both to compare, and waits for `keep` or `skip`.
@@ -362,24 +362,24 @@ These commands need Node 22, Chrome, and `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_
 `npm run perf` measures how hard the games work the computer, with [Stubworks](https://github.com/michaeldrotar/stubworks#measure-a-game). The nightly task runs it after it publishes.
 
 ```sh
-npm run perf                  # every game whose main has changed since the last time, against that version
-npm run perf -- parallax      # what is on main now
+npm run perf                            # every game whose main has changed since the last time, against that version
+npm run perf -- parallax-ascension      # what is on main now
 ```
 
 A line that ends in LOOK got clearly worse. [Stubworks's README](https://github.com/michaeldrotar/stubworks#measure-a-game) says how to find the cause: use `npx stubworks-perf` here for its commands. The first run for a game only records where it starts.
 
 A new game needs a `perf/scenes.js` in its own repo.
 
-What players get is in [PostHog](https://us.posthog.com/project/61509/dashboard/2571468): `game_left` has the frame rate (`fps`) and the share of time below 30 (`slow_share`), for Riftwright, Parallax and Opposition. PostHog emails once a week if a game with 30 visits or more is that slow over a tenth of the time.
+What players get is in [PostHog](https://us.posthog.com/project/61509/dashboard/2571468): `game_left` has the frame rate (`fps`) and the share of time below 30 (`slow_share`), for Riftwright, Parallax Ascension and Parallax Duel. PostHog emails once a week if a game with 30 visits or more is that slow over a tenth of the time.
 
 ## Publishing
 
 Merging to `main` publishes nothing, here or in the games' repos and [michaeldrotar.com](https://github.com/michaeldrotar/michaeldrotar.com), so that a busy day stays within Vercel's 100 free deployments. A scheduled T3 Code task on Michael's PC publishes them at about 5 am Eastern every night, after it checks the [demo videos](#demo-videos). To publish sooner:
 
 ```sh
-npm run deploy                 # every site whose main has something new
-npm run deploy -- parallax     # only this one, by its repo's name
-npm run deploy -- --check      # says what is waiting, and publishes nothing
+npm run deploy                           # every site whose main has something new
+npm run deploy -- parallax-ascension     # only this one, by its repo's name
+npm run deploy -- --check                # says what is waiting, and publishes nothing
 ```
 
-It needs `npx vercel login` once. It publishes `main` from GitHub, not your local files. Then it checks the live site, and goes back to the version from before if a page fails. This site goes first, because the games load things from it: if it fails, the others are left alone. A commit that failed or was rolled back is only published again by name. [sites.js](nightly/sites.js) lists the sites, and a new game goes there too.
+It needs `npx vercel login` once. It publishes `main` from GitHub, not your local files. Then it checks the live site, and that the site's old addresses still send players to the new one. If either fails, it goes back to the version from before. This site goes first, because the games load things from it: if it fails, the others are left alone. A commit that failed or was rolled back is only published again by name. [sites.js](nightly/sites.js) lists the sites and their old addresses, and a new game goes there too.

@@ -17,16 +17,16 @@
 .options { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 24px }
 .options label { display: flex; align-items: center; gap: 8px }
 
-/* Opposition's look */
-.opposition stay-put-keyboard {
+/* Parallax Duel's look */
+.parallax-duel stay-put-keyboard {
   --keyboard-font: 'Outfit Variable', system-ui, sans-serif; --keyboard-radius: 12px;
   --keyboard-background: rgba(7, 10, 22, .96); --keyboard-color: #dfe6ff; --keyboard-line: rgba(150, 170, 235, .2); --keyboard-key: #1a2140;
   --keyboard-focus: #9fc3ff; --keyboard-focus-color: #060a18;
 }
-.opposition stay-put-keyboard::part(panel) { border: 1px solid rgba(150, 170, 235, .2); border-bottom: 0 }
-.opposition stay-put-keyboard::part(key) { font-weight: 400 }
-.opposition stay-put-keyboard::part(key):focus { box-shadow: 0 0 22px 2px #9fc3ff }
-.opposition stay-put-keyboard::part(done) { border-color: #9fc3ff }
+.parallax-duel stay-put-keyboard::part(panel) { border: 1px solid rgba(150, 170, 235, .2); border-bottom: 0 }
+.parallax-duel stay-put-keyboard::part(key) { font-weight: 400 }
+.parallax-duel stay-put-keyboard::part(key):focus { box-shadow: 0 0 22px 2px #9fc3ff }
+.parallax-duel stay-put-keyboard::part(done) { border-color: #9fc3ff }
 </style>
 <script type="module" src="/admin/admin.js"></script>
 </head>
@@ -36,7 +36,7 @@
 <h1>Keyboard</h1>
 <p>Move with a controller and press a field to open the keyboard. Without one, choose one to pretend with and use the buttons.</p>
 <div class="options">
-<label>Look <select id="look"><option value="">Plain</option><option value="opposition">Opposition</option></select></label>
+<label>Look <select id="look"><option value="">Plain</option><option value="parallax-duel">Parallax Duel</option></select></label>
 <label>Controller <select id="pretend"><option value="">A real one</option><option value="Xbox 360 Controller (XInput)">Pretend Xbox</option><option value="DualSense Wireless Controller">Pretend PlayStation</option><option value="Pro Controller (Vendor: 057e)">Pretend Nintendo</option><option value="Gamepad">Pretend another</option></select></label>
 </div>
 <form id="fields">
