@@ -1,4 +1,4 @@
-/** Whether to publish a site. `outdated` means that a video on it was replaced. A commit that was published before and isn't live either failed or was rolled back, so only a person asking brings it back. */
+/** Whether to publish a site. `outdated` means that a video on it has a newer version. A commit that was published before and isn't live either failed or was rolled back, so only a person asking brings it back. */
 export function plan({ main, live, deployments, asked, outdated }) {
   const commit = ({ meta } = {}) => meta?.commit ?? meta?.githubCommitSha
   const short = main.slice(0, 7)

@@ -17,8 +17,8 @@ export async function stamp(text, get = fetch) {
   return text.replace(ADDRESS, (address, file) => (current.get(file) ? `${file}?v=${current.get(file)}` : address))
 }
 
-/** Whether `text` has the address of a version that has since been replaced. */
+/** Whether a video or still in `text` has a newer version than its address says, or an address without one. */
 export async function outdated(text, get = fetch) {
   const current = await versions(text, get)
-  return [...text.matchAll(ADDRESS)].some(([, file, version]) => version && current.get(file) && version !== current.get(file))
+  return [...text.matchAll(ADDRESS)].some(([, file, version]) => current.get(file) && version !== current.get(file))
 }
