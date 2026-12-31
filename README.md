@@ -209,6 +209,11 @@ To add a game:
 
 `status` is `saving`, `saved`, `offline`, `waiting`, `outdated` (the game has to be reloaded), `unreadable` or `null`. [Riftwright](https://github.com/michaeldrotar/riftwright/blob/main/src/ui/online.tsx) is an example.
 
+The script's notes on what the account holds are in the JSON in `localStorage['stay-put-account']`. A game can delete a slot from its `saves`, before it calls `check()`:
+
+- When a save was replaced by one that didn't grow out of it, such as an imported one. Then the player is asked before it replaces the one in the account.
+- When the game emptied a slot that couldn't be read. Then the account's save comes back, instead of being erased too.
+
 Nobody loses progress:
 
 - A guest's save goes into their account when they sign in. If the account already has another one there, it moves to an empty slot.

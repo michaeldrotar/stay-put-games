@@ -52,3 +52,17 @@ test('fits a narrow phone, is big enough to press and passes axe', async () => {
   await tab.addScriptTag({ path: axe })
   assert.deepEqual((await tab.evaluate(() => axe.run())).violations.map(({ id }) => id), [])
 })
+
+test('leaves alone what a game’s saves need to stay in step with the account', async () => {
+  const tab = await browser.newPage(), notes = JSON.stringify({ user: 'ada', saves: {}, aside: { ben: { saves: {}, data: { 1: 'ben’s' } } } })
+  await tab.route('**/*', route => {
+    const { pathname } = new URL(route.request().url())
+    return pathname === '/'
+      ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: `${page('')}<script type="module" src="/header/header.js"></script>` })
+      : route.fulfill({ contentType: pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: readFileSync(`public${pathname}`) })
+  })
+  await tab.addInitScript(text => localStorage.setItem('stay-put-account', text), notes)
+  await tab.goto('http://localhost/')
+  await tab.getByRole('link', { name: 'Sign in' }).waitFor()
+  assert.equal(await tab.evaluate(() => localStorage.getItem('stay-put-account')), notes)
+})

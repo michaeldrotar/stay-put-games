@@ -45,6 +45,8 @@ function setUp() {
       return answer
     }, { getItem: key => box.get(key) ?? null, setItem: (key, value) => box.set(key, value) })
     self.check = user => { self.user = user; return sync.check(user) }
+    // What a game does to say that a slot has nothing to do with the account's save any more.
+    self.forget = slot => { const notes = JSON.parse(box.get('stay-put-account')); delete notes.saves[slot]; box.set('stay-put-account', JSON.stringify(notes)) }
     self.send = user => { self.user = user; return sync.sendChanges(user) }
     return self
   }
@@ -119,6 +121,22 @@ test('a difference that isn’t progress is neither sent nor asked about', async
   await phone.send('ada')
   assert.equal(await pc.check('ada'), 'saved')
   assert.deepEqual([pc.at('1'), pc.asked], [['a', 'b'], 0])
+})
+
+test('a save that didn’t grow out of the one in the account never replaces it without asking', async () => {
+  const { device } = setUp(), pc = device()
+  pc.play('1', 'a')
+  await pc.check('ada')
+  for (const slot of ['2', '3']) pc.play(slot, slot)
+  await pc.check('ada')
+  pc.saves.set('1', '["imported"]')
+  pc.forget('1')
+  assert.equal(await pc.send('ada'), false)
+  assert.equal(await pc.check('ada'), 'waiting')
+  assert.deepEqual([pc.at('1'), pc.asked], [['imported'], 1])
+  pc.choice = 'online'
+  assert.equal(await pc.check('ada'), 'saved')
+  assert.deepEqual(pc.at('1'), ['a'])
 })
 
 test('nothing changes on the device while the game is busy', async () => {
@@ -234,6 +252,12 @@ test('a save that the game can’t read is left alone, here and online', async (
   assert.equal(await pc.check('ada'), 'unreadable')
   assert.equal(pc.saves.get('1'), 'damaged')
   assert.equal((await as('ada')('all')).saves.length, 1)
+
+  // The game can empty the slot to get the account's save back.
+  pc.saves.delete('1')
+  pc.forget('1')
+  assert.equal(await pc.check('ada'), 'saved')
+  assert.deepEqual(pc.at('1'), ['a'])
 })
 
 test('only its player can see or change a save', async () => {
