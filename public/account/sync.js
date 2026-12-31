@@ -92,7 +92,9 @@ export function createSync(game, store, box = localStorage) {
     if (choice !== 'online') return 'waiting'
     const latest = game.read(slot)
     if (latest !== null) await store('setAside', { game: game.id, slot, data: latest, version: game.version, note: game.describe(latest).slice(0, 80) })
+    // They may have carried on in the meantime. Then they are asked again.
     if (game.read(slot) !== latest) return row
+    if (!game.idle()) return 'waiting'
     return take(slot, row) ? undefined : 'unreadable'
   }
 
