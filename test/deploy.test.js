@@ -14,6 +14,10 @@ test('A site whose main is live is left alone, whether GitHub or a person publis
   assert.equal(plan({ main, live: { meta: { githubCommitSha: main } }, deployments: [] }).deploy, false)
 })
 
+test('A site whose main is live is published again when one of its videos was replaced', () => {
+  assert.equal(plan({ main, live: by(main), deployments: [by(main)], outdated: true }).deploy, true)
+})
+
 test('A commit that failed or was rolled back is only published again when someone asks', () => {
   const site = { main, live: by('bbb'), deployments: [by(main, 'ERROR'), by('bbb')] }
   assert.equal(plan(site).deploy, false)

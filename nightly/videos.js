@@ -14,8 +14,8 @@ import { promisify } from 'node:util'
 import { upload } from './cloudflare.js'
 import { compare, sheet } from './compare.js'
 import { pick } from './sites.js'
+import { MEDIA } from './versions.js'
 
-export const MEDIA = 'https://media.stayputgames.workers.dev'
 const WORK = fileURLToPath(new URL('../.nightly/', import.meta.url))
 const SEEN = join(WORK, 'seen.json')
 const FILES = { 'demo.mp4': 'video/mp4', 'demo.jpg': 'image/jpeg' }
@@ -67,7 +67,7 @@ async function decide(name, keep) {
   if (keep) for (const [file, type] of Object.entries(FILES)) await upload(`${name}/${file}`, await readFile(join(folder, 'game', 'public', 'media', file)), type)
   await remember(name, commit)
   await rm(folder, { recursive: true, force: true, maxRetries: 5 })
-  return keep ? `the new video is at ${MEDIA}/${name}/demo.mp4. Browsers may show the old one for an hour` : 'the old video stays'
+  return keep ? `the new video is at ${MEDIA}/${name}/demo.mp4. Publish next, so that the homepages point to it` : 'the old video stays'
 }
 
 if (Number(process.versions.node.split('.')[0]) < 22) throw new Error(`The games need Node 22, and this is ${process.version}`)
