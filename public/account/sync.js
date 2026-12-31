@@ -38,17 +38,19 @@ export function createSync(game, store, box = localStorage) {
   }
   // An answer can arrive late, when someone else has signed in or a newer one is already here. It doesn't count then.
   const remember = (slot, revision, data, user = load().user) => change(state => {
-    if (state.user === user && !(state.saves[slot]?.revision > revision)) state.saves[slot] = { revision, mark: mark(data) }
+    if (state.user === user && !(state.saves[slot]?.revision > revision)) state.saves[slot] = { revision, mark: mark(data), ...(data && { score: game.score?.(data), started: game.started?.(data) }) }
   })
+  // Whether a save can be what became of the one in the account. Otherwise the account keeps that one too.
+  const carriesOn = (base, data) => (!game.score || game.score(data) >= base.score) && (!game.started || game.started(data) === base.started)
   const forget = slot => change(state => { delete state.saves[slot] })
   const isSent = (slot, data = game.read(slot), base = load().saves[slot]) => data === undefined || (base ? base.mark === mark(data) : data === null)
 
   // Sends what is on this device. Gives what the account holds instead, if that is newer than revision `base`.
   async function send(slot, base, { chosen, leaving } = {}) {
-    const { user } = load(), data = game.read(slot), at = { game: game.id, slot, base }
+    const { user, saves: { [slot]: held } } = load(), data = game.read(slot), at = { game: game.id, slot, base }
     const { newer, revision } = data === null
       ? await store('erase', at, leaving)
-      : await store('push', { ...at, data, version: game.version, note: game.describe(data).slice(0, 80), ...(chosen && { chosen }) }, leaving)
+      : await store('push', { ...at, data, version: game.version, note: game.describe(data).slice(0, 80), ...((chosen || held && !carriesOn(held, data)) && { chosen: true }) }, leaving)
     if (newer) return newer
     remember(slot, revision, data, user)
   }

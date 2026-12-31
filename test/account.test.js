@@ -22,7 +22,7 @@ function setUp() {
     const player = backend.withIdentity({ subject: user, roles })
     return (name, args = {}) => player[QUERIES.includes(name) ? 'query' : 'mutation'](api.saves[name], args)
   }
-  function device({ version = 1, progress } = {}) {
+  function device({ version = 1, ...extra } = {}) {
     const box = new Map(), saves = new Map()
     const self = {
       saves, box, online: true, answers: true, idle: true, choice: undefined, bring: false, asked: 0, user: null,
@@ -30,7 +30,7 @@ function setUp() {
       at: slot => saves.has(slot) ? JSON.parse(saves.get(slot)) : null,
     }
     const game = {
-      id: 'riftwright', version, progress, idle: () => self.idle,
+      id: 'riftwright', version, ...extra, idle: () => self.idle,
       read: slot => saves.get(slot) === 'damaged' ? undefined : saves.get(slot) ?? null,
       write(slot, data) { if (data === null) saves.delete(slot); else saves.set(slot, data); return true },
       describe: data => `Did ${JSON.parse(data).length}`,
@@ -137,6 +137,40 @@ test('a save that didn’t grow out of the one in the account never replaces it 
   pc.choice = 'online'
   assert.equal(await pc.check('ada'), 'saved')
   assert.deepEqual(pc.at('1'), ['a'])
+})
+
+// Each save here starts with what its player did first, and gets longer as they get further.
+const judged = { score: text => JSON.parse(text).length, started: text => JSON.parse(text)[0] }
+for (const [what, before, after, kept] of [
+  ['an older save', ['a', 'b', 'c'], ['a', 'b'], true],
+  ['a save that got further another way', ['a', 'b'], ['a', 'c', 'd'], false],
+  ['another playthrough', ['a', 'b'], ['new', 'b', 'c'], true],
+]) test(`${what} in place of the one in the account ${kept ? 'leaves a copy that can be restored' : 'is routine'}`, async () => {
+  const { as, device } = setUp(), pc = device(judged)
+  // The routine copy of the day is already there.
+  pc.play('1', 'a')
+  await pc.check('ada')
+  pc.saves.set('1', JSON.stringify(before))
+  await pc.send('ada')
+  pc.saves.set('1', JSON.stringify(after))
+  assert.equal(await pc.send('ada'), true)
+  assert.equal(pc.asked, 0)
+
+  const copies = (await as('ada')('all')).copies.filter(({ why }) => why === 'replaced')
+  assert.deepEqual(await Promise.all(copies.map(async ({ id }) => JSON.parse(await as('ada')('read', { id })))), kept ? [before] : [])
+})
+
+test('a device that doesn’t know how far the account’s save was keeps a copy of it', async () => {
+  const { as, device } = setUp(), pc = device()
+  pc.play('1', 'a')
+  await pc.check('ada')
+  const updated = device(judged)
+  for (const from of ['saves', 'box']) for (const [key, value] of pc[from]) updated[from].set(key, value)
+  updated.play('1', 'b')
+  await updated.send('ada')
+  updated.play('1', 'c')
+  await updated.send('ada')
+  assert.deepEqual((await as('ada')('all')).copies.filter(({ why }) => why === 'replaced').map(({ note }) => note), ['Did 1'])
 })
 
 test('nothing changes on the device while the game is busy', async () => {
