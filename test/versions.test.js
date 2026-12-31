@@ -17,8 +17,8 @@ test('The address of a file that can’t be reached stays as it is', async () =>
   assert.equal(await stamp(`"${video}"`, async () => { throw new TypeError('fetch failed') }), `"${video}"`)
 })
 
-test('A page is outdated only when a version in it was replaced', async () => {
+test('A page is outdated when a version in it was replaced or is missing', async () => {
   assert.equal(await outdated(`"${video}?v=old" "${still}?v=bbb2"`, get), true)
-  assert.equal(await outdated(`"${video}?v=aaa1"`, get), false)
-  assert.equal(await outdated(`"${video}" "${MEDIA}/gone/demo.mp4?v=old"`, get), false)
+  assert.equal(await outdated(`"${video}"`, get), true)
+  assert.equal(await outdated(`"${video}?v=aaa1" "${MEDIA}/gone/demo.mp4?v=old"`, get), false)
 })

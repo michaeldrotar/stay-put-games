@@ -351,7 +351,7 @@ npm run videos -- skip parallax-ascension    # leaves the old one there until th
 npm run usage                                # what Cloudflare has counted against its free amounts
 ```
 
-After `keep`, run `npm run deploy`. It puts the version of each video in its address on the homepages, such as `demo.mp4?v=d03ccf47`, so browsers keep a video for good and still get a new one the next time the page is loaded. An address without a version, as on michaeldrotar.com, is checked on every load.
+After `keep`, run `npm run deploy`. It puts the version of each video in its address on the homepages, such as `demo.mp4?v=d03ccf47`, so browsers keep a video for good and still get a new one the next time the page is loaded. Write each address in full in a site's code, or it gets no version. A homepage without the current versions is published again, even when nothing else on it changed.
 
 A game is recorded only when its code has changed. If the new video looks the same as the one on the homepage, nothing is replaced. If it looks different, the command makes a picture of both to compare, and waits for `keep` or `skip`.
 

@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { pick } from './sites.js'
 import { liveProblems, plan } from './plan.js'
-import { outdated, stamp } from './versions.js'
+import { MEDIA, outdated, stamp } from './versions.js'
 
 const VERCEL = 'vercel@69.10.0'
 const TEAM = 'michael-drotars-projects'
@@ -49,12 +49,9 @@ async function publish(site) {
   try {
     await git('-c', 'core.autocrlf=false', 'clone', '--quiet', '--depth', '1', `https://github.com/michaeldrotar/${site.name}`, folder)
     const commit = (await git('-C', folder, 'rev-parse', 'HEAD')).stdout.trim()
-    for (const page of (await git('-C', folder, 'ls-files', '*.html')).stdout.split('\n').filter(Boolean)) {
-      const file = join(folder, page)
-      const text = await readFile(file, 'utf8')
-      const stamped = await stamp(text)
-      if (stamped !== text) await writeFile(file, stamped)
-    }
+    // Git answers 1 when no file has a video.
+    const { stdout: list } = await git('-C', folder, 'grep', '-lIF', MEDIA).catch((error) => (error.code === 1 ? { stdout: '' } : Promise.reject(error)))
+    for (const name of list.split('\n').filter(Boolean)) await writeFile(join(folder, name), await stamp(await readFile(join(folder, name), 'utf8')))
     // From the site's own folder: --cwd would still use the vercel.json of the folder this runs in.
     const { stdout } = await vercelIn(folder, 'deploy', '--prod', '--skip-domain', '--yes', '--archive', 'tgz', '--project', site.project, '--meta', `commit=${commit}`)
     const [address] = stdout.match(/https:\/\/[a-z0-9-]+\.vercel\.app/) ?? []
