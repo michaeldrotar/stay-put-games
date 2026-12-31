@@ -1,0 +1,120 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { convexTest } from 'convex-test'
+import { chromium } from 'playwright'
+import { api } from '../convex/_generated/api.js'
+import schema from '../convex/schema.js'
+
+const modules = { '../convex/_generated/api.js': () => import('../convex/_generated/api.js'), '../convex/saves.js': () => import('../convex/saves.js') }
+
+// A game whose saves are lists of what its player did, and what it was told about the account.
+const GAME = `<!DOCTYPE html><title>A game</title><script type="module">
+import { openAccount } from '/account/account.js'
+window.told = []
+window.play = (slot, ...did) => localStorage.setItem(slot, JSON.stringify([...JSON.parse(localStorage.getItem(slot) ?? '[]'), ...did]))
+window.account = openAccount({
+  id: 'riftwright', version: 1, idle: () => true, read: slot => localStorage.getItem(slot), describe: () => 'A save',
+  write(slot, text) { if (text === null) localStorage.removeItem(slot); else localStorage.setItem(slot, text); return true },
+  choose: async () => { told.push('asked') }, adopt: async () => false,
+}, ({ status }) => told.push(status))
+</script>`
+
+// Stands in for Clerk, with Ada signed in.
+const CLERK = `const user = { id: 'ada' }, session = { getToken: async () => 'pass', lastActiveToken: { getRawString: () => 'pass' } }
+window.Clerk = { load: async () => Object.assign(Clerk, { user, session }), addListener() {} }`
+
+// The real script in a real browser, with the real store behind it. `site` can make things go wrong.
+async function open(t) {
+  const ada = convexTest(schema, modules).withIdentity({ subject: 'ada' })
+  const site = { signInLoads: true, hold: null }
+  const server = createServer(async (request, response) => {
+    const send = (body, type) => response.writeHead(200, { 'content-type': type }).end(body), { pathname } = new URL(request.url, 'http://localhost')
+    if (pathname === '/') return send(GAME, 'text/html')
+    if (pathname.startsWith('/clerk/')) return site.signInLoads ? send(pathname.includes('clerk-js') ? CLERK : '', 'text/javascript') : response.writeHead(503).end()
+    if (pathname.startsWith('/account/')) {
+      const code = await readFile(new URL(`../public${pathname}`, import.meta.url), 'utf8')
+      return send(code.replace('https://${CLERK}/npm', '/clerk').replace('https://${CLERK}/npm', '/clerk').replace("'http://127.0.0.1:3230'", 'location.origin'), 'text/javascript')
+    }
+    if (!pathname.startsWith('/api/')) return response.writeHead(404).end()
+    let body = ''
+    for await (const part of request) body += part
+    const { path, args } = JSON.parse(body), name = path.split(':')[1]
+    const answer = await ada[pathname.split('/').pop()](api.saves[name], args).then(value => ({ status: 'success', value }), ({ data }) => ({ status: 'error', errorData: data }))
+    await site.hold?.(name)
+    send(JSON.stringify(answer), 'application/json')
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const browser = await chromium.launch()
+  t.after(async () => { await browser.close(); server.closeAllConnections(); server.close() })
+  const url = `http://127.0.0.1:${server.address().port}/`, context = await browser.newContext()
+  await context.addCookies([{ name: '__client_uat', value: '1', url }])
+  const page = await context.newPage()
+  await page.clock.install()
+  return {
+    page, site, start: () => page.goto(url),
+    play: (slot, ...did) => page.evaluate(([slot, did]) => play(slot, ...did), [slot, did]),
+    told: status => page.waitForFunction(status => window.told?.at(-1) === status, status),
+    // As when someone switches to another tab or app, or comes back.
+    look: away => page.evaluate(away => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: away })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, away),
+    online: async () => Object.fromEntries((await ada.query(api.saves.pull, { game: 'riftwright', have: {} })).map(({ slot, data }) => [slot, JSON.parse(data)])),
+  }
+}
+const until = async (what, done) => { for (let i = 0; i < 200; i++) { if (await done()) return; await new Promise(resolve => setTimeout(resolve, 20)) } assert.fail(`Waited too long for ${what}`) }
+
+for (const [when, wake] of [
+  ['after a while', page => page.clock.runFor(5 * 60_000)],
+  ['once the device is back online', page => page.evaluate(() => dispatchEvent(new Event('online')))],
+]) test(`sign-in that couldn’t load is tried again ${when}`, async t => {
+  const { page, site, start, play, told, online } = await open(t)
+  site.signInLoads = false
+  await start()
+  await told('offline')
+  await play('1', 'a')
+  site.signInLoads = true
+  await wake(page)
+  await told('saved')
+  assert.deepEqual(await online(), { 1: ['a'] })
+})
+
+test('what changed is sent when the player leaves, even while something else is being checked', async t => {
+  const { page, site, start, play, told, look, online } = await open(t)
+  await start()
+  await told('saved')
+  await play('1', 'a')
+  await page.evaluate(() => account.check())
+  await play('1', 'b')
+  let carryOn
+  site.hold = name => name === 'pull' && new Promise(resolve => { carryOn = resolve })
+  await page.evaluate(() => { account.check() })
+  await until('the check', () => carryOn)
+  await look(true)
+  await until('the save', async () => (await online())[1].length === 2)
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('stay-put-account')).saves[1].revision === 2)
+
+  // The answer to the check is from before that save.
+  carryOn()
+  await told('saved')
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('1'), localStorage.getItem('2'), told.includes('asked')]), ['["a","b"]', null, false])
+})
+
+test('a store that never answers doesn’t stop later saves', async t => {
+  const { page, site, start, play, told, online } = await open(t)
+  await start()
+  await told('saved')
+  await play('1', 'a')
+  let asked
+  site.hold = () => { asked = true; return new Promise(() => {}) }
+  await page.evaluate(() => { account.check() })
+  await until('the check', () => asked)
+  await page.clock.runFor(60_000)
+  await told('offline')
+  site.hold = null
+  await page.clock.runFor(5 * 60_000)
+  await told('saved')
+  assert.deepEqual(await online(), { 1: ['a'] })
+})

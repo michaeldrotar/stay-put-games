@@ -78,21 +78,31 @@ export async function signIn() {
 const QUERIES = ['pull', 'all', 'read', 'admin', 'browse', 'agreement', 'holidays:settings']
 // Browsers let a small `keepalive` request finish after the page closes.
 const MAX_KEEPALIVE = 60_000
+// How long the store may take, even for a large save on a slow connection.
+const PATIENCE = 60_000
+
+// Gives up on `work` when it takes too long, so that nothing waits for it forever.
+async function inTime(work) {
+  const stop = new AbortController()
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => { reject(new Error('The save store took too long.')); stop.abort() }, PATIENCE) })
+  try { return await Promise.race([work(stop.signal), late]) } finally { clearTimeout(timer) }
+}
 
 export const freshPass = () => window.Clerk?.session?.getToken()
 // Asks the store for one of its functions in saves.js, or in another file, such as `holidays:change`.
 // While the page is `leaving` there is no time to wait for a fresh pass, so it uses the one at hand.
-export async function store(name, args = {}, leaving = false, known) {
+export const store = (name, args = {}, leaving = false, known) => inTime(async signal => {
   const pass = known ?? (leaving ? window.Clerk.session?.lastActiveToken?.getRawString() : await freshPass())
   if (!pass && !LOCAL) throw new Error('Nobody is signed in.')
   const body = JSON.stringify({ path: name.includes(':') ? name : `saves:${name}`, args, format: 'json' })
   const response = await fetch(`${STORE}/api/${QUERIES.includes(name) ? 'query' : 'mutation'}`, {
-    method: 'POST', headers: { 'content-type': 'application/json', ...(pass && { authorization: `Bearer ${pass}` }) }, body, keepalive: leaving && body.length < MAX_KEEPALIVE,
+    method: 'POST', headers: { 'content-type': 'application/json', ...(pass && { authorization: `Bearer ${pass}` }) }, body, keepalive: leaving && body.length < MAX_KEEPALIVE, signal,
   })
   const answer = await response.json()
   if (answer.status !== 'success') throw Object.assign(new Error(answer.errorData ?? 'The save store could not answer.'), { refused: answer.errorData })
   return answer.value
-}
+})
 
 export const agree = () => store('agree', { version: TERMS })
 // Whether the person who is signed in still has to agree to the terms.
