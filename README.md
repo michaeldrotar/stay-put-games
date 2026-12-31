@@ -294,13 +294,13 @@ if (on.some(({ id }) => id === 'halloween')) showPumpkins()
 
 It gives `{ id, name, day, starts, ends }` for each holiday that is on now or starts within the next year, sorted by `starts`. `day` is a date such as `'2027-10-31'`, and the times are in milliseconds. Two holidays can be on at once. The IDs are `new-year`, `valentines`, `st-patricks`, `easter` (the Western one), `perseids`, `halloween`, `thanksgiving` (the US one) and `christmas`. To preview another date, pass its moment in milliseconds, as in `holidays(Date.parse('2027-10-31'))`.
 
-A holiday is on while it is one of its days anywhere in the world, so it starts and ends at the same moment for everybody. If the script can't load, carry on without it.
+A holiday is on while it is one of its days anywhere in the world, so it starts and ends at the same moment for everybody. Holidays are only for players who are online: the list is empty when [the store](#deploy-the-store) can't be reached. If the script can't load, carry on without it.
 
-[`/admin/holidays`](https://www.stayputgames.com/admin/holidays) shows when each holiday comes and changes how many days it lasts. Games have a change within a minute, the next time they load. [The store](#deploy-the-store) keeps only what differs from `holidays.js`, and games use the days in there when it can't be reached.
+[`/admin/holidays`](https://www.stayputgames.com/admin/holidays) shows when each holiday comes and changes how many days it lasts. Games have a change within a minute, the next time they load. The store keeps those days, and `holidays.js` knows the dates.
 
 On `localhost` the page uses [the store on this computer](#run-accounts-locally), which lets anyone make changes.
 
-When a game needs another holiday, add it to `HOLIDAYS` in `holidays.js`, in its place in the year, with the days it lasts and a function that gives its date in a year. Add its ID above, test a few of its dates, and [deploy the store](#deploy-the-store) before the site. If it follows the moon, list its dates from a published calendar, because browsers' own calendars can be a day off.
+When a game needs another holiday, add it to `HOLIDAYS` in `holidays.js`, in its place in the year, with a function that gives its date in a year. Add its ID above, test a few of its dates, and [deploy the store](#deploy-the-store) before the site. Then set its days on `/admin/holidays`, because until then it's never on. If it follows the moon, list its dates from a published calendar, because browsers' own calendars can be a day off.
 
 ## Relay passes
 
