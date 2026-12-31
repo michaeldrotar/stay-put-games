@@ -32,17 +32,17 @@ test('a year has every holiday in order', () => {
   ])
 })
 
-test('a holiday is on while it is one of its days anywhere', () => {
+test('a holiday is on from midnight in UTC, when its first day begins, until its last day is over', () => {
   const [halloween] = find('halloween', '2027-06-01T00:00Z')
-  assert.deepEqual({ ...halloween, starts: iso(halloween.starts), ends: iso(halloween.ends) }, { id: 'halloween', name: 'Halloween', day: '2027-10-31', starts: '2027-10-16T10:00', ends: '2027-11-02T12:00' })
-  assert.equal(find('halloween', '2027-11-02T11:59:59.999Z')[0].day, '2027-10-31')
-  assert.equal(find('halloween', '2027-11-02T12:00Z')[0].day, '2028-10-31')
+  assert.deepEqual({ ...halloween, starts: iso(halloween.starts), ends: iso(halloween.ends) }, { id: 'halloween', name: 'Halloween', day: '2027-10-31', starts: '2027-10-17T00:00', ends: '2027-11-02T00:00' })
+  assert.equal(find('halloween', '2027-11-01T23:59:59.999Z')[0].day, '2027-10-31')
+  assert.equal(find('halloween', '2027-11-02T00:00Z')[0].day, '2028-10-31')
 })
 
 test('days around a holiday count February 29', () => {
   const around = { 'st-patricks': { before: 17, after: 0 } }
-  assert.equal(iso(find('st-patricks', '2028-01-20T00:00Z', around)[0].starts), '2028-02-28T10:00')
-  assert.equal(iso(find('st-patricks', '2027-01-20T00:00Z', around)[0].starts), '2027-02-27T10:00')
+  assert.equal(iso(find('st-patricks', '2028-01-20T00:00Z', around)[0].starts), '2028-02-29T00:00')
+  assert.equal(iso(find('st-patricks', '2027-01-20T00:00Z', around)[0].starts), '2027-02-28T00:00')
 })
 
 test('the list goes from what is still on to what starts within a year', () => {
@@ -50,9 +50,15 @@ test('the list goes from what is still on to what starts within a year', () => {
   for (const now of ['2026-12-30T00:00Z', '2027-01-03T00:00Z']) assert.deepEqual(find('new-year', now).map(({ day }) => day), ['2027-01-01', '2028-01-01'])
   // What began before New Year stays on after it.
   assert.deepEqual(find('christmas', '2027-01-04T00:00Z', { christmas: { before: 24, after: 10 } }).map(({ day }) => day), ['2026-12-25', '2027-12-25'])
-  assert.deepEqual(find('halloween', '2026-10-16T09:59Z').map(({ day }) => day), ['2026-10-31'])
-  const [, next] = find('halloween', '2026-10-16T10:00Z')
-  assert.equal(next.starts, at('2027-10-16T10:00Z'))
+  assert.deepEqual(find('halloween', '2026-10-16T23:59Z').map(({ day }) => day), ['2026-10-31'])
+  const [, next] = find('halloween', '2026-10-17T00:00Z')
+  assert.equal(next.starts, at('2027-10-17T00:00Z'))
+})
+
+test('a holiday that ends the day before another starts makes way for it', () => {
+  const settings = { 'new-year': { before: 2, after: 6 }, christmas: { before: 14, after: 4 } }
+  const [christmas] = find('christmas', '2027-06-01T00:00Z', settings), [newYear] = find('new-year', '2027-06-01T00:00Z', settings)
+  assert.deepEqual([iso(christmas.ends), iso(newYear.starts)], ['2027-12-30T00:00', '2027-12-30T00:00'])
 })
 
 test('two holidays can be on at once', () => {
@@ -64,7 +70,7 @@ test('games get the days that the owner set, and no holidays when those can’t 
   t.mock.timers.enable({ apis: ['Date'], now: at('2027-06-01T00:00Z') })
   const answers = answer => t.mock.method(globalThis, 'fetch', answer)
   answers(async () => Response.json({ halloween: { before: 0, after: 0 } }))
-  assert.deepEqual((await holidays()).map(({ id, starts }) => [id, iso(starts)]), [['halloween', '2027-10-30T10:00']])
+  assert.deepEqual((await holidays()).map(({ id, starts }) => [id, iso(starts)]), [['halloween', '2027-10-31T00:00']])
   for (const answer of [async () => { throw new TypeError('offline') }, async () => new Response('No', { status: 500 }), async () => new Response('<html>'), async () => Response.json(null)]) {
     answers(answer)
     assert.deepEqual(await holidays(), [])
@@ -75,7 +81,7 @@ test('a game can look from another moment, with the owner’s settings', async t
   const moment = at('2030-10-20T00:00Z'), settings = { halloween: { before: 5, after: 1 } }
   t.mock.method(globalThis, 'fetch', async () => Response.json(settings))
   const [first] = await holidays(moment)
-  assert.deepEqual([first.day, iso(first.starts)], ['2030-10-31', '2030-10-25T10:00'])
+  assert.deepEqual([first.day, iso(first.starts)], ['2030-10-31', '2030-10-26T00:00'])
 })
 
 // The real store, on the live address unless a test says otherwise.

@@ -1,7 +1,6 @@
 // Which holidays are on, for every game. README.md explains how a game uses it.
 // This knows when each one comes. How many days it lasts is only in the store, where the owner sets it on /admin/holidays.
-const HOUR = 3_600_000
-export const DAY = 24 * HOUR
+export const DAY = 86_400_000
 export const MAX_DAYS = 30 // before or after
 
 const western = year => {
@@ -30,12 +29,12 @@ export const HOLIDAYS = {
 }
 
 // This time and the next ones that a holiday comes. `settings` holds how many days `before` and `after` it each one lasts. Without those it never comes.
-// It's on while it is one of its days anywhere: from the first midnight, at UTC+14, to the last one, at UTC−12.
+// Its days are whole days in UTC: it starts when the first one begins, and ends when the last one is over.
 export function times(id, settings, now) {
   if (!settings[id]) return []
   const { name, date } = HOLIDAYS[id], { before, after } = settings[id], year = new Date(now).getUTCFullYear()
   return [year - 1, year, year + 1, year + 2].map(date).map(day => (
-    { id, name, day: new Date(day).toISOString().slice(0, 10), starts: day - before * DAY - 14 * HOUR, ends: day + (after + 1) * DAY + 12 * HOUR }
+    { id, name, day: new Date(day).toISOString().slice(0, 10), starts: day - before * DAY, ends: day + (after + 1) * DAY }
   )).filter(({ ends }) => ends > now)
 }
 

@@ -14,20 +14,16 @@ let saved, draft, rows = []
 const UNSET = { before: 0, after: 0 }
 const same = (a, b) => a?.before === b?.before && a?.after === b?.after
 
-// The calendar days behind the moments: the first begins 14 hours before it does in UTC, and the last ends 12 hours after.
-const firstDay = ({ starts }) => starts + 14 * DAY / 24
-const lastDay = ({ ends }) => ends - 1.5 * DAY
+const lastDay = ({ ends }) => ends - DAY
 const dates = (from, to) => from === to ? SHORT(from) : `${SHORT(from)} – ${MONTH(from) === MONTH(to) ? new Date(to).getUTCDate() : SHORT(to)}`
-const span = holiday => dates(firstDay(holiday), lastDay(holiday))
+const span = holiday => dates(holiday.starts, lastDay(holiday))
 const list = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
 
-const shared = (a, b) => [Math.max(firstDay(a), firstDay(b)), Math.min(lastDay(a), lastDay(b))]
+const shared = (a, b) => [Math.max(a.starts, b.starts), Math.min(lastDay(a), lastDay(b))]
 function overlapText(holiday, others) {
   if (others.length > 1) return `Overlaps ${list(others.map(({ name }) => name))}.`
   if (!others.length) return ''
-  const [other] = others, [from, to] = shared(holiday, other)
-  // When one's last day is the day before the other's first, both are on somewhere in the world.
-  return `Overlaps ${other.name}${from > to ? ' as one ends and the other starts' : `, ${dates(from, to)}`}.`
+  return `Overlaps ${others[0].name}, ${dates(...shared(holiday, others[0]))}.`
 }
 
 function make(tag, props = {}, ...children) {
@@ -75,10 +71,7 @@ function makeRow(id) {
     $$('.date').textContent = FULL(Date.parse(holiday.day))
     const length = days.before + 1 + days.after
     $$('.span').textContent = draft[id] ? `${span(holiday)}, ${length} ${length === 1 ? 'day' : 'days'}` : 'Off until you set it'
-    $$('.year').replaceChildren(...draft[id] ? bars(firstDay(holiday), lastDay(holiday)) : [], ...others.flatMap(other => {
-      const [from, to] = shared(holiday, other)
-      return from > to ? [] : bars(from, to, 'both')
-    }))
+    $$('.year').replaceChildren(...draft[id] ? bars(holiday.starts, lastDay(holiday)) : [], ...others.flatMap(other => bars(...shared(holiday, other), 'both')))
     $$('.note').textContent = `${failed && !same(draft[id], saved[id]) ? 'Not saved. ' : ''}${overlapText(holiday, others)}`
   }
 
