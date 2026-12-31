@@ -9,7 +9,7 @@ const RECENT = 30_000
 export { ACCOUNT_PAGE, available }
 
 // `onChange` gets { signedIn, status } on every change. `status` is null while there is nothing to say, or
-// 'saving', 'saved', 'offline', 'waiting' (the game has to be idle first), 'outdated' (reload the game) or 'unreadable'.
+// 'saving', 'saved', 'offline', 'waiting' (the game has to be idle first), 'outdated' (reload the game), 'unreadable' or 'large'.
 export function openAccount(game, onChange) {
   const sync = createSync(game, store)
   // Someone who signed in before counts as signed in until Clerk has loaded and knows better.

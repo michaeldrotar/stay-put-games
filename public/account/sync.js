@@ -1,6 +1,6 @@
 // Keeps a game's saves on this device and in the player's account the same. account.js decides when, and README.md says what `game` holds.
 // The device always saves first. Nothing here replaces a save unless the account holds that exact save, or its player chose to.
-import { GAMES } from './games.js'
+import { GAMES, MAX_DATA } from './games.js'
 
 const KEY = 'stay-put-account'
 
@@ -59,9 +59,10 @@ export function createSync(game, store, box = localStorage) {
     return true
   }
 
-  // Sends what is on this device. Gives what the account holds instead, if that is newer than revision `base`.
+  // Sends what is on this device. Gives what the account holds instead, if that is newer than revision `base`, or 'large' if it can't be sent.
   async function send(slot, base, { chosen, leaving } = {}) {
     const { user, saves: { [slot]: held } } = load(), data = game.read(slot), at = { game: game.id, slot, base }
+    if (data?.length > MAX_DATA) return 'large'
     noteTry(slot, data)
     const { newer, revision } = data === null
       ? await store('erase', at, leaving)
@@ -100,9 +101,11 @@ export function createSync(game, store, box = localStorage) {
       if (!game.write(free, here)) return 'unreadable'
       if (!take(slot, row)) { game.write(free, null); return 'unreadable' }
       const newer = await send(free, rows[free]?.revision ?? 0)
+      if (newer === 'large') return newer
       rows[free] = newer ?? { slot: free, ...load().saves[free] }
       return
     }
+    if (here.length > MAX_DATA) return 'large' // It couldn't be kept if the player picked the other one.
     const choice = await game.choose({ slot, here, online: row.data, savedAt: row.savedAt })
     if (choice === 'here') return send(slot, row.revision, { chosen: true })
     if (choice !== 'online') return 'waiting'
@@ -150,10 +153,16 @@ export function createSync(game, store, box = localStorage) {
         let result = rows[slot]
         // Another device can save at the same moment, so this looks again a few times.
         for (let tries = 0; tries < 4; tries++) {
-          result = await settle(slot, result, rows)
+          try { result = await settle(slot, result, rows) } catch (error) {
+            // Only this save was turned down, so the others go on.
+            if (!error.refused) throw error
+            console.warn('Stay Put Games account:', error)
+            result = 'offline'
+          }
           if (typeof result !== 'object') break
         }
-        if (result) status = typeof result === 'string' ? result : 'waiting'
+        // A question for the player comes before anything else there is to say.
+        if (result && status !== 'waiting') status = typeof result === 'string' ? result : 'waiting'
       }
       return status
     },
@@ -163,9 +172,9 @@ export function createSync(game, store, box = localStorage) {
       if (load().user !== user) return false
       const { saves } = load(), changed = slots.filter(slot => !isSent(slot))
       const sent = await Promise.allSettled(changed.map(slot => send(slot, saves[slot]?.revision ?? 0, { leaving })))
-      const failed = sent.find(({ status }) => status === 'rejected')
+      const failed = sent.find(({ status, reason }) => status === 'rejected' && !reason.refused)
       if (failed) throw failed.reason
-      return !sent.some(({ value }) => value)
+      return sent.every(({ status, value }) => status === 'fulfilled' && !value)
     },
   }
 }

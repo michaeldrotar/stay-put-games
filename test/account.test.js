@@ -39,7 +39,7 @@ function setUp() {
     }
     const sync = createSync(game, async (name, args) => {
       if (!self.online) throw new Error('Offline')
-      const answer = await as(self.user)(name, args)
+      const answer = await as(self.user)(name, args).catch(error => { throw Object.assign(error, { refused: error.data }) })
       await self.delay
       if (!self.answers) throw new Error('The answer got lost')
       return answer
@@ -342,6 +342,29 @@ test('a save that the game can’t read is left alone, here and online', async (
   pc.forget('1')
   assert.equal(await pc.check('ada'), 'saved')
   assert.deepEqual(pc.at('1'), ['a'])
+})
+
+test('a save that the store turns down doesn’t hold up the others', async () => {
+  const { backend, as, device } = setUp(), pc = device(), phone = device(), huge = 'x'.repeat(200_000)
+  phone.play('3', 'a')
+  await phone.check('ada')
+  pc.play('1', huge)
+  pc.play('2', 'b')
+  assert.equal(await pc.check('ada'), 'large')
+  assert.deepEqual([pc.at('1'), pc.at('3')], [[huge], ['a']])
+  pc.play('2', 'c')
+  assert.equal(await pc.send('ada'), false)
+  assert.equal(await pc.check('ada'), 'large')
+  const online = async () => Object.fromEntries((await as('ada')('pull', { game: 'riftwright', have: {} })).map(({ slot, data }) => [slot, JSON.parse(data)]))
+  assert.deepEqual(await online(), { 2: ['b', 'c'], 3: ['a'] })
+
+  // Slot 2 has changed too often today.
+  await backend.run(async ctx => { for (const row of await ctx.db.query('saves').collect()) if (row.slot === '2') await ctx.db.patch('saves', row._id, { writes: 1000 }) })
+  pc.saves.delete('1')
+  pc.play('2', 'd')
+  pc.play('3', 'e')
+  assert.equal(await pc.check('ada'), 'offline')
+  assert.deepEqual(await online(), { 2: ['b', 'c'], 3: ['a', 'e'] })
 })
 
 test('only its player can see or change a save', async () => {
