@@ -32,7 +32,7 @@ function setUp() {
     const game = {
       id: 'riftwright', version, ...extra, idle: () => self.idle,
       read: slot => saves.get(slot) === 'damaged' ? undefined : saves.get(slot) ?? null,
-      write(slot, data) { if (data === null) saves.delete(slot); else saves.set(slot, data); return true },
+      write(slot, data) { if (data?.includes('ada’s') && (self.noRoom === 'saves' || self.noRoom === 'some saves' && slot === '2')) return false; if (data === null) saves.delete(slot); else saves.set(slot, data); return true },
       describe: data => `Did ${JSON.parse(data).length}`,
       choose: async () => { self.asked++; self.onChoose?.(); return self.choice },
       adopt: async () => { self.asked++; return self.bring },
@@ -43,7 +43,7 @@ function setUp() {
       await self.delay
       if (!self.answers) throw new Error('The answer got lost')
       return answer
-    }, { getItem: key => box.get(key) ?? null, setItem: (key, value) => box.set(key, value) })
+    }, { getItem: key => box.get(key) ?? null, setItem(key, value) { if (self.noRoom === 'notes') throw new Error('No room'); box.set(key, value) } })
     self.check = user => { self.user = user; return sync.check(user) }
     // What a game does to say that a slot has nothing to do with the account's save any more.
     self.forget = slot => { const notes = JSON.parse(box.get('stay-put-account')); delete notes.saves[slot]; box.set('stay-put-account', JSON.stringify(notes)) }
@@ -250,6 +250,31 @@ test('someone else signing in on the same device never mixes the saves', async (
   const other = device()
   await other.check('ben')
   assert.deepEqual(other.at('1'), ['ben’s'])
+})
+
+test('nothing gets lost or mixed up when there is no room to switch between accounts', async () => {
+  for (const noRoom of ['notes', 'saves', 'some saves']) {
+    const { as, device } = setUp(), pc = device()
+    const online = async user => (await as(user)('pull', { game: 'riftwright', have: {} })).map(({ slot, data }) => [slot, JSON.parse(data)])
+    for (const slot of ['1', '2']) pc.play(slot, 'ada’s')
+    await pc.check('ada')
+    pc.play('1', 'not sent yet')
+    await pc.check('ben')
+    for (const slot of ['1', '2']) pc.play(slot, 'ben’s')
+    await pc.check('ben')
+    pc.play('1', 'not sent either')
+
+    pc.noRoom = noRoom
+    await assert.rejects(pc.check('ada'), /room/, noRoom)
+    assert.deepEqual([pc.at('1'), pc.at('2')], [['ben’s', 'not sent either'], ['ben’s']], noRoom)
+    assert.deepEqual(await online('ada'), [['1', ['ada’s']], ['2', ['ada’s']]], noRoom)
+
+    pc.noRoom = undefined
+    assert.equal(await pc.check('ada'), 'saved')
+    assert.deepEqual(await online('ada'), [['1', ['ada’s', 'not sent yet']], ['2', ['ada’s']]], noRoom)
+    await pc.check('ben')
+    assert.deepEqual(await online('ben'), [['1', ['ben’s', 'not sent either']], ['2', ['ben’s']]], noRoom)
+  }
 })
 
 test('an answer that arrives after someone else signed in doesn’t count for them', async () => {

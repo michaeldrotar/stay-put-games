@@ -119,20 +119,27 @@ export function createSync(game, store, box = localStorage) {
 
   // Saves that belong to someone else are put aside for them. A new account can start with a copy of them.
   async function settleOwner(user) {
-    const { user: before, aside } = load()
+    const { user: before, aside: { [user]: own } } = load()
     if (before === user) return true
-    if (before) {
-      if (!game.idle() || slots.some(slot => game.read(slot) === undefined)) return false
-      const data = Object.fromEntries(slots.map(slot => [slot, game.read(slot)]).filter(([, save]) => save !== null)), own = aside[user]
-      const bring = !own && Object.keys(data).length > 0 && await game.adopt(Object.values(data))
+    if (!before) { change(state => { state.user = user }); return true }
+    if (!game.idle() || slots.some(slot => game.read(slot) === undefined)) return false
+    const here = () => Object.fromEntries(slots.map(slot => [slot, game.read(slot)]).filter(([, save]) => save !== null))
+    const put = saves => slots.map(slot => game.write(slot, saves[slot] ?? null)).every(done => done !== false)
+    const bring = !own && Object.keys(here()).length > 0 && await game.adopt(Object.values(here()))
+    // Everyone's saves stay put aside until the switch worked, because the device can run out of room at any point.
+    const data = here()
+    change(state => { state.aside[before] = { saves: state.saves, data } })
+    try {
+      if (!bring && !put(own?.data ?? {})) throw new Error('This device has no room for the saves of whoever signed in.')
       change(state => {
-        state.aside[before] = { saves: state.saves, data }
         delete state.aside[user]
         state.saves = own?.saves ?? {}
         state.user = user
       })
-      if (!bring) for (const slot of slots) game.write(slot, own?.data[slot] ?? null)
-    } else change(state => { state.user = user })
+    } catch (error) {
+      if (put(data)) change(state => { delete state.aside[before] })
+      throw error
+    }
     return true
   }
 
