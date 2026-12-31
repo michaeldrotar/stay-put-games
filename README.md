@@ -370,7 +370,7 @@ A line that ends in LOOK got clearly worse. [Stubworks's README](https://github.
 
 A new game needs a `perf/scenes.js` in its own repo.
 
-What players get is in [PostHog](https://us.posthog.com/project/61509/dashboard/2571468): `game_left` has the frame rate (`fps`) and the share of time below 30 (`slow_share`), for Riftwright, Parallax Ascension and Parallax Duel. PostHog emails once a week if a game with 30 visits or more is that slow over a tenth of the time.
+What players get is in [PostHog](https://us.posthog.com/project/61509/dashboard/2571468): the frame rate (`fps`) and the share of time below 30 (`slow_share`) come with `game_left`, in Bellamy with `play_summary`, and in Book of Nope with `level_beaten`, `level_left` and `editor_left`. PostHog emails once a week if a game with 30 of these or more is that slow over a tenth of the time.
 
 ## Publishing
 
