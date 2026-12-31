@@ -4,7 +4,7 @@
 // Needs the installed Chrome. Watts need a Mac with an Apple chip.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { commitOf, compare, tidy } from 'beanbag/perf'
+import { commitOf, compare, tidy } from 'stubworks/perf'
 import { pick } from './sites.js'
 
 const WORK = '.perf', SEEN = join(WORK, 'seen.json')

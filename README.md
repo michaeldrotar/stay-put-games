@@ -359,14 +359,14 @@ These commands need Node 22, Chrome, and `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_
 
 ## Performance
 
-`npm run perf` measures how hard the games work the computer, with [Beanbag](https://github.com/michaeldrotar/beanbag#measure-a-game). The nightly task runs it after it publishes.
+`npm run perf` measures how hard the games work the computer, with [Stubworks](https://github.com/michaeldrotar/stubworks#measure-a-game). The nightly task runs it after it publishes.
 
 ```sh
 npm run perf                  # every game whose main has changed since the last time, against that version
 npm run perf -- parallax      # what is on main now
 ```
 
-A line that ends in LOOK got clearly worse. [Beanbag's README](https://github.com/michaeldrotar/beanbag#measure-a-game) says how to find the cause: use `npx beanbag-perf` here for its commands. The first run for a game only records where it starts.
+A line that ends in LOOK got clearly worse. [Stubworks's README](https://github.com/michaeldrotar/stubworks#measure-a-game) says how to find the cause: use `npx stubworks-perf` here for its commands. The first run for a game only records where it starts.
 
 A new game needs a `perf/scenes.js` in its own repo.
 
