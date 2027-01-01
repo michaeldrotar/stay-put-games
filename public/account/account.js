@@ -12,7 +12,7 @@ export { ACCOUNT_PAGE, available }
 // 'saving', 'saved', 'offline', 'waiting' (the game has to be idle first), 'outdated' (reload the game), 'unreadable' or 'large'.
 export function openAccount(game, onChange) {
   const sync = createSync(game, store)
-  // Someone who signed in before counts as signed in until Clerk has loaded and knows better.
+  // Someone who signed in before counts as signed in until Clerk has answered and knows better.
   let expected = maySignedIn(), user = null, status = null, checked = 0, busy = false, again = false, leaving = false, following
 
   const show = next => {
@@ -58,9 +58,9 @@ export function openAccount(game, onChange) {
     show(null)
     check()
   }).catch(error => { following = undefined; throw error })
-  // For someone who signed in before. If sign-in can't load, the next check tries again.
+  // For someone who signed in before. If sign-in can't load or answer, the next check tries again.
   function connect() {
-    show('saving')
+    show(navigator.onLine ? 'saving' : 'offline')
     return follow().catch(error => {
       console.warn('Stay Put Games account:', error)
       show('offline')
@@ -79,7 +79,7 @@ export function openAccount(game, onChange) {
   return {
     // Whether someone's account was used on this device before, so a signed-out player can be told that saving online stopped.
     usedBefore: () => !!sync.owner(),
-    // Rejects when sign-in can't load.
+    // Rejects when sign-in can't load or answer.
     async signIn() {
       await follow()
       if (!user) await signIn()

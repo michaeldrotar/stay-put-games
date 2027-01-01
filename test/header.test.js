@@ -66,3 +66,26 @@ test('leaves alone what a game’s saves need to stay in step with the account',
   await tab.getByRole('link', { name: 'Sign in' }).waitFor()
   assert.equal(await tab.evaluate(() => localStorage.getItem('stay-put-account')), notes)
 })
+
+test('keeps the name of someone who was signed in until Clerk says otherwise', async () => {
+  const context = await browser.newContext(), tab = await context.newPage()
+  let reachable = false
+  await context.addCookies([{ name: '__client_uat', value: '1', url: 'http://localhost/' }])
+  await tab.route('**/*', route => {
+    const { hostname, pathname } = new URL(route.request().url())
+    if (hostname.includes('clerk')) return reachable ? route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: 'window.Clerk = { user: null, load: async () => {}, addListener() {} }' }) : route.abort()
+    return pathname === '/'
+      ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: `${page('')}<script type="module" src="/header/header.js"></script>` })
+      : route.fulfill({ contentType: pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: readFileSync(`public${pathname}`) })
+  })
+  await tab.addInitScript(() => localStorage.setItem('stay-put-player', '{"name":"Ada"}'))
+  await tab.clock.install()
+  const failed = tab.waitForEvent('requestfailed')
+  await tab.goto('http://localhost/')
+  await failed
+  await tab.clock.runFor(1000)
+  assert.deepEqual([await tab.getByRole('button', { name: 'Ada' }).isVisible(), await tab.getByRole('link', { name: 'Sign in' }).isVisible()], [true, false])
+  reachable = true
+  await tab.clock.runFor(60_000)
+  await tab.getByRole('link', { name: 'Sign in' }).waitFor()
+})

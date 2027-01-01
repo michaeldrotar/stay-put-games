@@ -5,6 +5,7 @@ const session = import(new URL('../account/session.js', import.meta.url))
 session.catch(() => {})
 // Who was signed in here last, so their name is there at once the next time. account/sync.js keeps its own notes in `stay-put-account`.
 const KEY = 'stay-put-player'
+const AGAIN = 60_000
 
 const HTML = `<style>
 * { box-sizing: border-box }
@@ -81,14 +82,13 @@ async function start(header) {
   // The sign-in service loads only for people who are signed in.
   if (!maySignedIn()) return remember(null), show(null)
   show(remembered() ?? {})
-  try {
-    await followUser(async id => {
-      const user = id && (await openSession()).user
-      const player = user ? { name: user.firstName || user.username || '', email: user.primaryEmailAddress?.emailAddress, image: user.hasImage ? user.imageUrl : undefined } : null
-      remember(player)
-      show(player)
-    })
-  } catch { show(null) }
+  const follow = () => followUser(async id => {
+    const user = id && (await openSession()).user
+    const player = user ? { name: user.firstName || user.username || '', email: user.primaryEmailAddress?.emailAddress, image: user.hasImage ? user.imageUrl : undefined } : null
+    remember(player)
+    show(player)
+  }).catch(() => setTimeout(follow, AGAIN)) // Until Clerk answers, whoever was signed in still is.
+  follow()
 }
 
 if (globalThis.customElements && 'popover' in HTMLElement.prototype && !customElements.get('stay-put-header')) {
