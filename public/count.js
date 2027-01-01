@@ -32,6 +32,7 @@
           // PostHog turns this and the IP address into a code for the day, and keeps neither.
           $raw_user_agent: navigator.userAgent,
           $timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          $browser_language: navigator.language,
           $host: hostname,
           $pathname: pathname,
           $current_url: origin + pathname, // the rest of an address can hold a save
