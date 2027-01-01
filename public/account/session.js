@@ -40,8 +40,18 @@ async function load() {
   ])
   // On the sign-in page itself, its address already says where to go back to.
   const signInUrl = location.href.startsWith(SIGN_IN) ? location.href.split('#')[0] : signInPage(location.href)
-  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, signInUrl, afterSignOutUrl: location.href, allowedRedirectOrigins: OURS, localization })
-  return window.Clerk
+  const clerk = window.Clerk
+  await clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, signInUrl, afterSignOutUrl: location.href, allowedRedirectOrigins: OURS, localization, experimental: { rethrowOfflineNetworkErrors: true } })
+  if (clerk.status && clerk.status !== 'ready') await askAgain(clerk)
+  return clerk
+}
+// When Clerk can't be reached it starts anyway, with nobody or with whoever an old cookie names. This throws until it has really answered.
+async function askAgain(clerk) {
+  await clerk.__internal_reloadInitialResources()
+  const { lastActiveSessionId, signedInSessions } = clerk.client
+  const session = signedInSessions.find(({ id }) => id === lastActiveSessionId) ?? signedInSessions[0]
+  // Clerk only picks one by itself the first time.
+  if (session && clerk.session?.id !== session.id) await clerk.setActive({ session: session.id })
 }
 const code = { title: 'Check your email', subtitle: 'Enter the code we sent to' }
 const consent = {
@@ -51,6 +61,7 @@ const consent = {
 const localization = { signIn: { emailCode: code }, signUp: { emailCode: code, legalConsent: consent } }
 
 let session
+// Rejects while sign-in can't load or Clerk can't be reached. The next call tries again.
 export const openSession = () => session ??= load().catch(error => { session = undefined; throw error })
 
 // Calls `onUser` with the ID of whoever is signed in, or null, now and on every change.

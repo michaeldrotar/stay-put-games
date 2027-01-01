@@ -18,20 +18,33 @@ window.account = openAccount({
   id: 'riftwright', version: 1, idle: () => true, read: slot => localStorage.getItem(slot), describe: () => 'A save',
   write(slot, text) { if (text === null) localStorage.removeItem(slot); else localStorage.setItem(slot, text); return true },
   choose: async () => { told.push('asked') }, adopt: async () => false,
-}, ({ status }) => told.push(status))
+}, ({ signedIn, status }) => { window.signedIn = signedIn; told.push(status) })
 </script>`
 
-// Stands in for Clerk, with Ada signed in.
-const CLERK = `const user = { id: 'ada' }, session = { getToken: async () => 'pass', lastActiveToken: { getRawString: () => 'pass' } }
-window.Clerk = { load: async () => Object.assign(Clerk, { user, session }), addListener() {} }`
+// Stands in for Clerk. When its server can't be reached it starts anyway, as whoever an old cookie names.
+const CLERK = `const sessionOf = id => id && { id, getToken: async () => 'pass', lastActiveToken: { getRawString: () => 'pass' } }
+const start = id => Object.assign(Clerk, { session: sessionOf(id), user: id && { id } })
+const ask = async () => {
+  const answer = await fetch('/clerk/client')
+  if (!answer.ok) throw new Error('Clerk is out of reach.')
+  const id = await answer.json()
+  Clerk.client = { lastActiveSessionId: id, signedInSessions: id ? [sessionOf(id)] : [] }
+  return id
+}
+window.Clerk = {
+  addListener() {}, setActive: async ({ session }) => start(session),
+  load: () => ask().then(id => { start(id); Clerk.status = 'ready' }, () => { start(localStorage.getItem('old-cookie')); Clerk.status = 'degraded' }),
+  __internal_reloadInitialResources: async () => { if (await ask() !== Clerk.user?.id) start(null) },
+}`
 
 // The real script in a real browser, with the real store behind it. `site` can make things go wrong.
 async function open(t) {
   const ada = convexTest(schema, modules).withIdentity({ subject: 'ada' })
-  const site = { signInLoads: true, hold: null }
+  const site = { signInLoads: true, clerkAnswers: true, user: 'ada', hold: null }
   const server = createServer(async (request, response) => {
     const send = (body, type) => response.writeHead(200, { 'content-type': type, 'access-control-allow-origin': '*' }).end(body), { pathname } = new URL(request.url, 'http://localhost')
     if (pathname === '/') return send(GAME, 'text/html')
+    if (pathname === '/clerk/client') return site.clerkAnswers ? send(JSON.stringify(site.user), 'application/json') : response.writeHead(500).end()
     if (pathname.startsWith('/clerk/')) return site.signInLoads ? send(pathname.includes('clerk-js') ? CLERK : '', 'text/javascript') : response.writeHead(503).end()
     if (pathname.startsWith('/account/')) {
       const code = await readFile(new URL(`../public${pathname}`, import.meta.url), 'utf8')
@@ -81,6 +94,55 @@ for (const [when, wake] of [
   await wake(page)
   await told('saved')
   assert.deepEqual(await online(), { 1: ['a'] })
+})
+
+test('someone who was signed in stays so while Clerk can’t be reached, and is sent once it’s back', async t => {
+  const { page, site, start, play, told, online } = await open(t)
+  site.clerkAnswers = false
+  await start()
+  await told('offline')
+  assert.equal(await page.evaluate(() => signedIn), true)
+  await play('1', 'a')
+  await page.evaluate(() => account.check())
+  await told('offline')
+  site.clerkAnswers = true
+  await page.clock.runFor(5 * 60_000)
+  await told('saved')
+  assert.deepEqual([await page.evaluate(() => signedIn), await online()], [true, { 1: ['a'] }])
+})
+
+test('someone who signed out elsewhere while Clerk couldn’t be reached is signed out once it’s back', async t => {
+  const { page, site, start, play, told, online } = await open(t)
+  Object.assign(site, { clerkAnswers: false, user: null })
+  await start()
+  await told('offline')
+  await play('1', 'a')
+  site.clerkAnswers = true
+  await page.evaluate(() => { account.check() })
+  await page.waitForFunction(() => !signedIn)
+  assert.deepEqual([await page.evaluate(() => [told.at(-1), localStorage.getItem('1')]), await online()], [[null, '["a"]'], {}])
+})
+
+test('an old cookie of someone else doesn’t decide whose saves are here while Clerk can’t be reached', async t => {
+  const { page, site, start, told, online } = await open(t), notes = JSON.stringify({ user: 'ada', saves: {}, aside: {} })
+  await page.addInitScript(notes => { if (!localStorage.length) Object.assign(localStorage, { 'old-cookie': 'ben', 'stay-put-account': notes, 1: '["a"]' }) }, notes)
+  site.clerkAnswers = false
+  await start()
+  await told('offline')
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('stay-put-account'), localStorage.getItem('1')]), [notes, '["a"]'])
+  site.clerkAnswers = true
+  await page.evaluate(() => { account.check() })
+  await told('saved')
+  assert.deepEqual(await online(), { 1: ['a'] })
+})
+
+test('a device without a connection says so right away', async t => {
+  const { page, site, start, told } = await open(t)
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }))
+  site.signInLoads = false
+  await start()
+  await told('offline')
+  assert.equal(await page.evaluate(() => told.includes('saving')), false)
 })
 
 test('what changed is sent when the player leaves, even while something else is being checked', async t => {
