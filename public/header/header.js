@@ -1,11 +1,19 @@
 // Adds who is signed in to the strip that header.css draws. README.md explains how a game adds both.
 // It runs inside other sites, so nothing here may throw into the page or change anything outside the element.
 
-const session = import(new URL('../account/session.js', import.meta.url))
-session.catch(() => {})
+// Tries until it works: soon, then less often, and right away when the device is back online.
+async function keepTrying(act) {
+  for (let time = 3000; ; time = Math.min(time * 2, 60_000)) {
+    try { return await act() } catch { await pause(time) }
+  }
+}
+const pause = time => new Promise(resolve => {
+  const go = () => { clearTimeout(timer); removeEventListener('online', go); resolve() }, timer = setTimeout(go, time)
+  addEventListener('online', go)
+})
+const session = keepTrying(() => import(new URL('../account/session.js', import.meta.url)))
 // Who was signed in here last, so their name is there at once the next time. account/sync.js keeps its own notes in `stay-put-account`.
 const KEY = 'stay-put-player'
-const AGAIN = 60_000
 
 const HTML = `<style>
 * { box-sizing: border-box }
@@ -50,7 +58,7 @@ const remember = player => { try { if (player) localStorage.setItem(KEY, JSON.st
 const remembered = () => { try { return JSON.parse(localStorage.getItem(KEY)) } catch { return null } }
 
 async function start(header) {
-  // Without accounts, or if this can't load, the strip is only the way to the studio.
+  // Without accounts, or until this has loaded, the strip is only the way to the studio.
   const { ACCOUNT_PAGE, available, followUser, hasPage, maySignedIn, openSession, signIn, signInPage } = await session
   if (!available || !header.isConnected || header.shadowRoot) return
   const root = header.attachShadow({ mode: 'open' })
@@ -82,13 +90,13 @@ async function start(header) {
   // The sign-in service loads only for people who are signed in.
   if (!maySignedIn()) return remember(null), show(null)
   show(remembered() ?? {})
-  const follow = () => followUser(async id => {
+  // Until Clerk answers, whoever was signed in still is.
+  keepTrying(() => followUser(async id => {
     const user = id && (await openSession()).user
     const player = user ? { name: user.firstName || user.username || '', email: user.primaryEmailAddress?.emailAddress, image: user.hasImage ? user.imageUrl : undefined } : null
     remember(player)
     show(player)
-  }).catch(() => setTimeout(follow, AGAIN)) // Until Clerk answers, whoever was signed in still is.
-  follow()
+  }))
 }
 
 if (globalThis.customElements && 'popover' in HTMLElement.prototype && !customElements.get('stay-put-header')) {

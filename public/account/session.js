@@ -1,6 +1,5 @@
 // Who is signed in, and asking the save store as them. Clerk only loads when someone signs in or already has.
-import { pack } from './pack.js'
-import { TERMS, TERMS_SINCE } from './terms.js'
+// It loads its other files when it needs them. WebKit never loads a file again after something that it imports up front has failed.
 
 export const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
 const CLERK = LOCAL ? 'usable-bengal-4902.clerk.accounts.dev' : 'clerk.stayputgames.com'
@@ -102,15 +101,17 @@ async function inTime(work) {
 }
 
 export const freshPass = () => window.Clerk?.session?.getToken()
+let pack // From pack.js, once it has loaded.
 // Asks the store for one of its functions in saves.js, or in another file, such as `holidays:change`.
-// While the page is `leaving` there is no time to wait for a fresh pass, so it uses the one at hand.
+// While the page is `leaving` there is no time to wait for a fresh pass or a file, so it uses what is at hand.
 export const store = (name, args = {}, leaving = false, known) => inTime(async signal => {
+  if (!pack) import('./pack.js').then(file => { pack = file.pack }, () => {})
   const pass = known ?? (leaving ? window.Clerk.session?.lastActiveToken?.getRawString() : await freshPass())
   if (!pass && !LOCAL) throw new Error('Nobody is signed in.')
   const write = args => new TextEncoder().encode(JSON.stringify({ path: name.includes(':') ? name : `saves:${name}`, args, format: 'json' }))
   const fits = body => body.length < MAX_KEEPALIVE
   let body = write(args)
-  if (leaving && args.data && !fits(body)) {
+  if (leaving && pack && args.data && !fits(body)) {
     const packed = write({ ...args, data: pack(args.data), packed: true })
     if (fits(packed)) body = packed
   }
@@ -122,9 +123,10 @@ export const store = (name, args = {}, leaving = false, known) => inTime(async s
   return answer.value
 })
 
-export const agree = () => store('agree', { version: TERMS })
+export const agree = async () => store('agree', { version: (await import('./terms.js')).TERMS })
 // Whether the person who is signed in still has to agree to the terms.
 export async function mustAgree() {
+  const { TERMS, TERMS_SINCE } = await import('./terms.js')
   if (await store('agreement') >= TERMS) return false
   if (!(window.Clerk.user.legalAcceptedAt >= TERMS_SINCE)) return true
   await agree()
