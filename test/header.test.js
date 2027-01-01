@@ -53,39 +53,65 @@ test('fits a narrow phone, is big enough to press and passes axe', async () => {
   assert.deepEqual((await tab.evaluate(() => axe.run())).violations.map(({ id }) => id), [])
 })
 
-test('leaves alone what a game’s saves need to stay in step with the account', async () => {
-  const tab = await browser.newPage(), notes = JSON.stringify({ user: 'ada', saves: {}, aside: { ben: { saves: {}, data: { 1: 'ben’s' } } } })
+// A page with the real scripts. `breaks` says which requests fail, and `clerk` is what stands in for Clerk.
+async function signInPage(t, { breaks = () => false, clerk = '' } = {}) {
+  const context = await browser.newContext(), tab = await context.newPage()
+  t.after(() => context.close())
   await tab.route('**/*', route => {
-    const { pathname } = new URL(route.request().url())
+    const { hostname, pathname } = new URL(route.request().url())
+    if (breaks(hostname + pathname)) return route.abort()
+    if (hostname.includes('clerk')) return route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: clerk })
     return pathname === '/'
       ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: `${page('')}<script type="module" src="/header/header.js"></script>` })
       : route.fulfill({ contentType: pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: readFileSync(`public${pathname}`) })
   })
+  return { context, tab, enter: tab.getByRole('link', { name: 'Sign in' }) }
+}
+
+test('leaves alone what a game’s saves need to stay in step with the account', async t => {
+  const { tab, enter } = await signInPage(t), notes = JSON.stringify({ user: 'ada', saves: {}, aside: { ben: { saves: {}, data: { 1: 'ben’s' } } } })
   await tab.addInitScript(text => localStorage.setItem('stay-put-account', text), notes)
   await tab.goto('http://localhost/')
-  await tab.getByRole('link', { name: 'Sign in' }).waitFor()
+  await enter.waitFor()
   assert.equal(await tab.evaluate(() => localStorage.getItem('stay-put-account')), notes)
 })
 
-test('keeps the name of someone who was signed in until Clerk says otherwise', async () => {
-  const context = await browser.newContext(), tab = await context.newPage()
+test('keeps the name of someone who was signed in until Clerk says otherwise', async t => {
   let reachable = false
+  const { context, tab, enter } = await signInPage(t, { breaks: url => !reachable && url.includes('clerk'), clerk: 'window.Clerk = { user: null, load: async () => {}, addListener() {} }' })
   await context.addCookies([{ name: '__client_uat', value: '1', url: 'http://localhost/' }])
-  await tab.route('**/*', route => {
-    const { hostname, pathname } = new URL(route.request().url())
-    if (hostname.includes('clerk')) return reachable ? route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: 'window.Clerk = { user: null, load: async () => {}, addListener() {} }' }) : route.abort()
-    return pathname === '/'
-      ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: `${page('')}<script type="module" src="/header/header.js"></script>` })
-      : route.fulfill({ contentType: pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: readFileSync(`public${pathname}`) })
-  })
   await tab.addInitScript(() => localStorage.setItem('stay-put-player', '{"name":"Ada"}'))
   await tab.clock.install()
   const failed = tab.waitForEvent('requestfailed')
   await tab.goto('http://localhost/')
   await failed
   await tab.clock.runFor(1000)
-  assert.deepEqual([await tab.getByRole('button', { name: 'Ada' }).isVisible(), await tab.getByRole('link', { name: 'Sign in' }).isVisible()], [true, false])
+  assert.deepEqual([await tab.getByRole('button', { name: 'Ada' }).isVisible(), await enter.isVisible()], [true, false])
   reachable = true
   await tab.clock.runFor(60_000)
-  await tab.getByRole('link', { name: 'Sign in' }).waitFor()
+  await enter.waitFor()
+})
+
+for (const [when, wake] of [
+  ['after a while', tab => tab.clock.runFor(60_000)],
+  ['once the device is back online', tab => tab.evaluate(() => dispatchEvent(new Event('online')))],
+]) test(`shows the way to sign in by itself ${when}, when it couldn’t load at first`, async t => {
+  let down = true
+  const { tab, enter } = await signInPage(t, { breaks: url => down && url.includes('/account/') })
+  await tab.clock.install()
+  const failed = tab.waitForEvent('requestfailed')
+  await tab.goto('http://localhost/')
+  await failed
+  await tab.clock.runFor(1000)
+  assert.equal(await enter.count(), 0)
+  down = false
+  await wake(tab)
+  await enter.waitFor()
+})
+
+// WebKit could otherwise never load sign-in again on that page.
+test('only needs one file to show the way to sign in', async t => {
+  const { tab, enter } = await signInPage(t, { breaks: url => /\/account\/(?!session\.js)/.test(url) })
+  await tab.goto('http://localhost/')
+  await enter.waitFor()
 })
