@@ -78,13 +78,15 @@ async function list(done = '') {
 
 async function removeAccount() {
   const { user } = await openSession()
-  if (!await sure('Delete your account?', 'Everything your games keep online for you is deleted, in every game. It can’t be undone.', 'Delete everything')) return
+  if (!await sure('Delete your account?', 'Everything your games keep online for you is deleted, in every game. It can’t be undone. Games already on your devices stay there.', 'Delete everything')) return
   $('delete').disabled = true
   say('Deleting…')
   try {
     // Clerk can refuse, so the account goes first. The pass from before still works for a minute.
     const pass = await freshPass()
     await user.delete()
+    // A copy of session.js from before an update may not have this, and importing it by name would fail then.
+    await import('./session.js').then(session => session.noteDeleted?.(user.id))
     await store('removeAll', {}, false, pass).catch(() => {}) // Clerk tells the store too.
     say('Your account and everything in it is deleted.')
   } catch {
@@ -110,7 +112,8 @@ else followUser(async user => {
 
 $('sign-in').onclick = () => signIn().catch(failed)
 $('sign-out').onclick = async () => (await openSession()).signOut(() => say('You’re signed out.')).catch(failed)
-$('profile').onclick = async () => (await openSession()).openUserProfile()
+// This page has the only button that deletes an account, because games have to hear of that.
+$('profile').onclick = async () => (await openSession()).openUserProfile({ appearance: { elements: { profileSection__danger: { display: 'none' } } } })
 $('delete').onclick = removeAccount
 $('agree').onclick = async () => {
   try { await agree() } catch (error) { return say(error.refused ?? 'That didn’t work. Check your connection and try again.') }

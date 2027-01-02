@@ -46,7 +46,7 @@ function setUp() {
       return answer
     }, { getItem: key => box.get(key) ?? null, setItem(key, value) { if (self.closed) throw CLOSED; if (self.noRoom === 'notes') throw new Error('No room'); box.set(key, value) } })
     // What session.js notes when this device changes hands.
-    const hands = () => ({ since: `${owners.length}` })
+    const hands = () => ({ since: `${owners.length}`, deleted: owners.flatMap((owner, i) => owner === 'deleted' ? [`${i + 1}`] : []) })
     self.check = user => {
       self.user = user
       if (owners.length && owners.at(-1) === null) owners[owners.length - 1] = user
@@ -56,6 +56,7 @@ function setUp() {
     self.signOut = () => { owners.push(null); return sync.switchTo(null, hands()) }
     // Nobody is signed in, and nobody signed out either.
     self.runOut = () => sync.switchTo(null, hands())
+    self.remove = user => { owners.forEach((owner, i) => { if (owner === user) owners[i] = 'deleted' }); owners.push(null) }
     // What a game does to say that a slot has nothing to do with the account's save any more.
     self.forget = slot => { const notes = JSON.parse(box.get('stay-put-account')); delete notes.saves[slot]; box.set('stay-put-account', JSON.stringify(notes)) }
     self.send = user => { self.user = user; return sync.sendChanges(user) }
@@ -408,6 +409,29 @@ for (const [choice, kept, other] of [['here', ['guest'], ['1', 'not sent yet']],
     assert.deepEqual(await Promise.all(copies.map(async ({ id }) => JSON.parse(await as('ada')('read', { id })))), [other])
   })
 }
+
+test('the saves of a deleted account are a guest’s, and everyone else’s stay put away', async () => {
+  for (const open of [true, false]) {
+    const { device } = setUp(), pc = device()
+    await pc.check('ben')
+    pc.play('1', 'ben’s')
+    await pc.check('ada')
+    pc.play('1', 'ada’s')
+    await pc.check('ada')
+    if (!open) {
+      // Ada signed out, someone played without an account, and the game was closed when Ada came back to delete theirs.
+      pc.signOut()
+      pc.play('1', 'guest')
+    }
+    pc.remove('ada')
+    pc.runOut()
+    assert.deepEqual([pc.at('1'), pc.at('2')], open ? [['ada’s'], null] : [['guest'], ['ada’s']])
+    await pc.check('new')
+    assert.deepEqual([pc.at('1'), pc.at('2')], open ? [['ada’s'], null] : [['guest'], ['ada’s']])
+    await pc.check('ben')
+    assert.deepEqual([pc.at('1'), pc.at('2'), pc.asked], [['ben’s'], null, 0])
+  }
+})
 
 test('a page that closes while the saves change hands loses and mixes nothing', async () => {
   for (const slot of ['1', '2']) for (const [from, to] of [['ada', null], ['ada', 'ben'], [null, 'ada']]) for (const played of [false, true]) {

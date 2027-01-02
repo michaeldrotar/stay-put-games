@@ -235,8 +235,9 @@ Nobody loses progress:
 - When a save has a lower `score` than the one it replaces, or another `started`, the one it replaces is kept in the same way.
 - Each account has its own saves on the device. They are put aside when their player signs out or someone else signs in, with what wasn't online yet, and come back when they sign in again. Nobody else is offered them.
 - Someone whose sign-in ran out keeps their saves on screen and plays on with them, until someone signs out or someone else signs in.
+- When an account is deleted, the saves it has on that device are a guest's.
 
-Clerk can't tell whether someone signed out or their sign-in ran out. So [session.js](public/account/session.js) keeps a cookie for every `stayputgames.com` address that says when the browser last changed hands. Kids' games get it too, so it never says who it was.
+Clerk can't tell whether someone signed out or their sign-in ran out. So [session.js](public/account/session.js) keeps a cookie for every `stayputgames.com` address that says when the browser last changed hands, and a second one says which of those times were of deleted accounts. Kids' games get these cookies too, so they never say who it was.
 
 The store keeps the last 10 replaced versions of each save, and one earlier copy from each of the last 3 days it changed.
 
