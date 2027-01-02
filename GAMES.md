@@ -14,6 +14,7 @@ What the games' sites share. A rule that only one game needs goes in that game's
 - **Offline:** after one visit, every game opens and plays without internet, with the [copy that Stubworks keeps](https://github.com/michaeldrotar/stubworks#play-without-internet). Only its online features need a connection. They say so plainly, and come back by themselves. Progress made offline on several devices is kept.
 - **Online matches:** use the shared [relay passes](README.md#relay-passes), and work without one too. Never give a game a Cloudflare key of its own, because the relay costs money past its free amount.
 - **Typing with a controller:** a game that can be played with a controller opens the shared [keyboard](README.md#type-with-a-controller) for its text fields, in its own look.
+- **Testing:** tests, recordings, measurements and development never ask a live site for anything. The studio's shared files come from [a local server](README.md#test-a-game-without-the-live-site).
 - **Publishing:** merging to `main` publishes nothing. Changes go out [overnight](README.md#publishing). Publish sooner only when asked to.
 - **Price:** everything is in beta. Copy may say that something is free now, but never promise that it will stay free.
 
@@ -21,5 +22,6 @@ What the games' sites share. A rule that only one game needs goes in that game's
 
 1. Start its AGENTS.md from [Parallax Ascension's](https://github.com/michaeldrotar/parallax-ascension/blob/main/AGENTS.md).
 2. Add its repo and Vercel project to [sites.js](nightly/sites.js), and put `"git": { "deploymentEnabled": false }` in its `vercel.json`.
-3. Make `npm run media` in its repo record its [demo video](README.md#demo-videos) and still, the same way every time.
-4. Add it to the [homepage](README.md#homepage).
+3. Add the [local copy of the shared files](README.md#test-a-game-without-the-live-site) to its Vite settings.
+4. Make `npm run media` in its repo record its [demo video](README.md#demo-videos) and still, the same way every time.
+5. Add it to the [homepage](README.md#homepage).
