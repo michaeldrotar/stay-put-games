@@ -22,6 +22,42 @@ export function wayBack() {
 // Clerk leaves this cookie for every stayputgames.com address. It is above zero while someone is signed in.
 export const maySignedIn = () => /(^|; )__client_uat\w*=[1-9]/.test(document.cookie)
 
+// When this browser last changed hands: someone signed out, or someone else signed in. A game hides a player's saves if that happened since it last saw them.
+// Clerk's own cookies are the same after signing out as after a sign-in that ran out. Every stayputgames.com address gets this, so it never says who it was.
+const HANDS = 'stay-put-hands'
+const cookie = name => document.cookie.match(new RegExp(`(?:^|; )${name}=(\\d+)`))?.[1]
+// This is the longest that browsers keep a cookie.
+const setCookie = (name, value) => { document.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax${LOCAL ? '' : '; domain=stayputgames.com; secure'}` }
+// The time in minutes, but always another one than before.
+const changeHands = () => setCookie(HANDS, Math.max(Math.floor(Date.now() / 60_000), +(cookie(HANDS) ?? 0) + 1))
+export const hands = () => ({ since: cookie(HANDS) })
+
+// Only the studio's own site, where everyone signs in, notes who it was each time. It stays in the browser.
+const AT_HOME = new URL(import.meta.url).origin === location.origin
+const readOwners = () => { try { return JSON.parse(localStorage.getItem(HANDS)) ?? {} } catch { return {} } }
+const writeOwners = owners => { try { localStorage.setItem(HANDS, JSON.stringify(Object.fromEntries(Object.entries(owners).slice(-50)))) } catch { /* No room. */ } }
+function takeHold(user) {
+  const owners = readOwners(), since = cookie(HANDS)
+  if (!since || (owners[since] ?? user) !== user) changeHands()
+  writeOwners({ ...owners, [cookie(HANDS)]: user })
+}
+
+if (available && cookie(HANDS)) setCookie(HANDS, cookie(HANDS)) // Every visit keeps it for longer.
+
+// Signing out goes through here wherever its button is.
+function noteSignOut(clerk) {
+  const signOut = clerk.signOut.bind(clerk)
+  clerk.signOut = async (...details) => {
+    const before = cookie(HANDS)
+    changeHands()
+    try { await signOut(...details) } catch (error) {
+      if (before) setCookie(HANDS, before)
+      throw error
+    }
+    changeHands() // A page that was just opening may still have seen them.
+  }
+}
+
 function script(src, attributes = {}) {
   return new Promise((resolve, reject) => {
     const tag = document.createElement('script')
@@ -40,6 +76,7 @@ async function load() {
   // On the sign-in page itself, its address already says where to go back to.
   const signInUrl = location.href.startsWith(SIGN_IN) ? location.href.split('#')[0] : signInPage(location.href)
   const clerk = window.Clerk
+  if (clerk.signOut) noteSignOut(clerk)
   await clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, signInUrl, afterSignOutUrl: location.href, allowedRedirectOrigins: OURS, localization, experimental: { rethrowOfflineNetworkErrors: true } })
   if (clerk.status && clerk.status !== 'ready') await askAgain(clerk)
   return clerk
@@ -63,6 +100,9 @@ let session
 // Rejects while sign-in can't load or Clerk can't be reached. The next call tries again.
 export const openSession = () => session ??= load().catch(error => { session = undefined; throw error })
 
+// Asks Clerk once more who is signed in. Whoever follows that hears of it.
+export const lookAgain = async () => askAgain(await openSession())
+
 // Calls `onUser` with the ID of whoever is signed in, or null, now and on every change.
 export async function followUser(onUser) {
   const clerk = await openSession()
@@ -72,6 +112,7 @@ export async function followUser(onUser) {
     // Clerk leaves the user undefined while it switches from one to the other.
     if (clerk.user === undefined || next === user) return
     user = next
+    if (user && AT_HOME) takeHold(user)
     onUser(user)
   }
   clerk.addListener(update)

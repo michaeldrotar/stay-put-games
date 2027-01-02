@@ -13,17 +13,19 @@ const modules = { '../convex/_generated/api.js': () => import('../convex/_genera
 const GAME = `<!DOCTYPE html><title>A game</title><script type="module">
 import { openAccount } from '/account/account.js'
 window.told = []
+window.at = slot => localStorage.getItem(slot)
 window.play = (slot, ...did) => localStorage.setItem(slot, JSON.stringify([...JSON.parse(localStorage.getItem(slot) ?? '[]'), ...did]))
 window.account = openAccount({
   id: 'riftwright', version: 1, idle: () => true, read: slot => localStorage.getItem(slot), describe: () => 'A save',
   write(slot, text) { if (text === null) localStorage.removeItem(slot); else localStorage.setItem(slot, text); return true },
-  choose: async () => { told.push('asked') }, adopt: async () => false,
+  choose: async () => { told.push('asked') },
 }, ({ signedIn, status }) => { window.signedIn = signedIn; told.push(status) })
 </script>`
 
 // Stands in for Clerk. When its server can't be reached it starts anyway, as whoever an old cookie names.
 const CLERK = `const sessionOf = id => id && { id, getToken: async () => 'pass', lastActiveToken: { getRawString: () => 'pass' } }
-const start = id => Object.assign(Clerk, { session: sessionOf(id), user: id && { id } })
+const listeners = []
+const start = id => { Object.assign(Clerk, { session: sessionOf(id), user: id && { id } }); listeners.forEach(tell => tell()) }
 const ask = async () => {
   const answer = await fetch('/clerk/client')
   if (!answer.ok) throw new Error('Clerk is out of reach.')
@@ -32,10 +34,14 @@ const ask = async () => {
   return id
 }
 window.Clerk = {
-  addListener() {}, setActive: async ({ session }) => start(session),
+  addListener: tell => listeners.push(tell), signOut: async () => { if (!(await fetch('/clerk/sign-out')).ok) throw new Error('Clerk is out of reach.'); start(null) },
+  setActive: async ({ session }) => start(session),
   load: () => ask().then(id => { start(id); Clerk.status = 'ready' }, () => { start(localStorage.getItem('old-cookie')); Clerk.status = 'degraded' }),
   __internal_reloadInitialResources: async () => { if (await ask() !== Clerk.user?.id) start(null) },
 }`
+
+// Any other page of ours, such as the account page.
+const PAGE = `<!DOCTYPE html><title>Another page</title><script type="module">import { followUser, openSession } from '/account/session.js'; await followUser(() => {}); window.signOut = async () => (await openSession()).signOut(() => {})</script>`
 
 // The real script in a real browser, with the real store behind it. `site` can make things go wrong.
 async function open(t) {
@@ -44,7 +50,14 @@ async function open(t) {
   const server = createServer(async (request, response) => {
     const send = (body, type) => response.writeHead(200, { 'content-type': type, 'access-control-allow-origin': '*' }).end(body), { pathname } = new URL(request.url, 'http://localhost')
     if (pathname === '/') return send(GAME, 'text/html')
-    if (pathname === '/clerk/client') return site.clerkAnswers ? send(JSON.stringify(site.user), 'application/json') : response.writeHead(500).end()
+    if (pathname === '/other') return send(PAGE, 'text/html')
+    if (/^\/clerk\/(client|sign-out)$/.test(pathname)) {
+      if (!site.clerkAnswers) return response.writeHead(500).end()
+      if (pathname.endsWith('out')) site.user = null
+      // This is the same after signing out as after a sign-in that ran out.
+      response.setHeader('set-cookie', `__client_uat=${site.user ? 1 : 0}; path=/`)
+      return send(JSON.stringify(site.user), 'application/json')
+    }
     if (pathname.startsWith('/clerk/')) return site.signInLoads ? send(pathname.includes('clerk-js') ? CLERK : '', 'text/javascript') : response.writeHead(503).end()
     if (pathname.startsWith('/account/')) {
       const code = await readFile(new URL(`../public${pathname}`, import.meta.url), 'utf8')
@@ -68,7 +81,10 @@ async function open(t) {
   const page = await context.newPage()
   await page.clock.install()
   return {
-    page, site, start: () => page.goto(url),
+    page, site, start: () => page.goto(url), tab: async path => { const tab = await context.newPage(); await tab.goto(url + path); return tab },
+    // What is in the first slot, and what the game can say about that.
+    shown: async (expected, tab = page) => { await until(`${expected}`, async () => `${await tab.evaluate(() => [window.at?.('1'), window.account?.left()])}` === `${expected}`) },
+    signIn: user => { site.user = user; return context.addCookies([{ name: '__client_uat', value: '1', url }]) },
     play: (slot, ...did) => page.evaluate(([slot, did]) => play(slot, ...did), [slot, did]),
     told: status => page.waitForFunction(status => window.told?.at(-1) === status, status),
     // As when someone switches to another tab or app, or comes back.
@@ -80,6 +96,102 @@ async function open(t) {
   }
 }
 const until = async (what, done) => { for (let i = 0; i < 200; i++) { if (await done()) return; await new Promise(resolve => setTimeout(resolve, 20)) } assert.fail(`Waited too long for ${what}`) }
+
+const SIGN_OUT = async page => { await page.waitForFunction(() => window.signOut); await page.evaluate(() => signOut()) }
+for (const [where, signOut] of [
+  ['in the game', async ({ page }) => page.evaluate(() => Clerk.signOut(() => {}))],
+  ['in another tab', async ({ tab, look }) => { await SIGN_OUT(await tab('other')); await look(true); await look(false) }],
+  ['somewhere else while the game was closed', async ({ page, tab }) => { const other = await tab('other'); await page.goto('about:blank'); await SIGN_OUT(other) }],
+]) test(`signing out ${where} hides the save until its player is back`, async t => {
+  const game = await open(t), { page, start, play, told, look, shown, signIn, online } = game
+  await start()
+  await told('saved')
+  await play('1', 'a')
+  await page.evaluate(() => account.check())
+  await play('1', 'b')
+  await signOut(game)
+  if (page.url() === 'about:blank') await start()
+  await shown([null, 'out'])
+  await play('1', 'guest')
+  await start()
+  await shown(['["guest"]', 'out'])
+
+  await signIn('ada')
+  await start()
+  await shown(['["a","b"]', 'ended'])
+  await told('saved')
+  assert.deepEqual(await online(), { 1: ['a', 'b'], 2: ['guest'] })
+})
+
+test('a player whose sign-in ran out keeps their save on screen, also the next time', async t => {
+  const { page, site, start, play, told, shown, signIn, online } = await open(t)
+  await start()
+  await told('saved')
+  site.user = null
+  for (const did of ['a', 'b']) {
+    await start()
+    await page.waitForFunction(() => window.signedIn === false || !document.cookie.includes('__client_uat=1'))
+    await play('1', did)
+  }
+  await shown(['["a","b"]', 'ended'])
+  await signIn('ada')
+  await start()
+  await told('saved')
+  assert.deepEqual(await online(), { 1: ['a', 'b'] })
+})
+
+test('someone who can’t be signed out is still signed in', async t => {
+  const { page, site, start, play, told, shown } = await open(t)
+  await start()
+  await told('saved')
+  await play('1', 'a')
+  site.clerkAnswers = false
+  await assert.rejects(page.evaluate(() => Clerk.signOut(() => {})))
+  await page.evaluate(() => account.check())
+  await shown(['["a"]', 'ended'])
+  site.user = null
+  await start()
+  await shown(['["a"]', 'ended'])
+})
+
+test('someone else who signed in elsewhere since then doesn’t see the save, even once their sign-in ran out', async t => {
+  const { page, site, start, play, told, shown, signIn, tab } = await open(t)
+  await start()
+  await told('saved')
+  await play('1', 'a')
+  await page.goto('about:blank')
+  await signIn('ben')
+  const other = await tab('other')
+  await other.waitForFunction(() => window.signOut)
+  await other.close()
+  Object.assign(site, { user: null })
+  await start()
+  await shown([null, 'out'])
+})
+
+test('what every stayputgames.com address gets never says who signed in', async t => {
+  const { page, start, told, tab } = await open(t)
+  await start()
+  await told('saved')
+  await SIGN_OUT(await tab('other'))
+  assert.match(await page.evaluate(() => document.cookie.split('; ').filter(cookie => cookie.startsWith('stay-put')).join()), /^stay-put-hands=\d+$/)
+})
+
+test('two open tabs agree on whose save is on screen', async t => {
+  const { page, start, play, told, shown, tab } = await open(t)
+  await start()
+  await told('saved')
+  await play('1', 'a')
+  const other = await tab('')
+  await other.waitForFunction(() => window.told?.at(-1) === 'saved')
+  await page.evaluate(() => Clerk.signOut(() => {}))
+  await shown([null, 'out'])
+  await other.evaluate(() => dispatchEvent(new Event('focus')))
+  await shown([null, 'out'], other)
+  await other.evaluate(() => play('1', 'guest'))
+  await page.evaluate(() => account.check())
+  await shown(['["guest"]', 'out'])
+})
 
 for (const [when, wake] of [
   ['after a while', page => page.clock.runFor(5 * 60_000)],
