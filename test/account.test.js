@@ -14,6 +14,7 @@ const modules = {
   '../convex/http.js': () => import('../convex/http.js'),
 }
 const QUERIES = ['pull', 'all', 'read', 'admin', 'browse', 'agreement']
+const CLOSED = new Error('The page closed')
 const refuses = (promise, message) => assert.rejects(promise, error => message.test(String(error.data ?? error.message)))
 
 // The real store, and devices that play a game whose save is a list of what its player did.
@@ -24,19 +25,18 @@ function setUp() {
     return (name, args = {}) => player[QUERIES.includes(name) ? 'query' : 'mutation'](api.saves[name], args)
   }
   function device({ version = 1, ...extra } = {}) {
-    const box = new Map(), saves = new Map()
+    const box = new Map(), saves = new Map(), owners = []
     const self = {
-      saves, box, online: true, answers: true, idle: true, choice: undefined, bring: false, asked: 0, user: null,
+      saves, box, online: true, answers: true, idle: true, choice: undefined, asked: 0, user: null,
       play(slot, ...did) { saves.set(slot, JSON.stringify([...JSON.parse(saves.get(slot) ?? '[]'), ...did])) },
       at: slot => saves.has(slot) ? JSON.parse(saves.get(slot)) : null,
     }
     const game = {
       id: 'riftwright', version, ...extra, idle: () => self.idle,
       read: slot => saves.get(slot) === 'damaged' ? undefined : saves.get(slot) ?? null,
-      write(slot, data) { if (data?.includes('ada’s') && (self.noRoom === 'saves' || self.noRoom === 'some saves' && slot === '2')) return false; if (data === null) saves.delete(slot); else saves.set(slot, data); return true },
+      write(slot, data) { if (self.closed ||= self.closes === slot) throw CLOSED; if (data?.includes('ada’s') && (self.noRoom === 'saves' || self.noRoom === 'some saves' && slot === '2')) return false; if (data === null) saves.delete(slot); else saves.set(slot, data); return true },
       describe: data => `Did ${JSON.parse(data).length}`,
       choose: async () => { self.asked++; self.onChoose?.(); return self.choice },
-      adopt: async () => { self.asked++; return self.bring },
     }
     const sync = createSync(game, async (name, args) => {
       if (!self.online) throw new Error('Offline')
@@ -44,8 +44,18 @@ function setUp() {
       await self.delay
       if (!self.answers) throw new Error('The answer got lost')
       return answer
-    }, { getItem: key => box.get(key) ?? null, setItem(key, value) { if (self.noRoom === 'notes') throw new Error('No room'); box.set(key, value) } })
-    self.check = user => { self.user = user; return sync.check(user) }
+    }, { getItem: key => box.get(key) ?? null, setItem(key, value) { if (self.closed) throw CLOSED; if (self.noRoom === 'notes') throw new Error('No room'); box.set(key, value) } })
+    // What session.js notes when this device changes hands.
+    const hands = () => ({ since: `${owners.length}` })
+    self.check = user => {
+      self.user = user
+      if (owners.length && owners.at(-1) === null) owners[owners.length - 1] = user
+      else if (owners.at(-1) !== user) owners.push(user)
+      return sync.check(user, hands())
+    }
+    self.signOut = () => { owners.push(null); return sync.switchTo(null, hands()) }
+    // Nobody is signed in, and nobody signed out either.
+    self.runOut = () => sync.switchTo(null, hands())
     // What a game does to say that a slot has nothing to do with the account's save any more.
     self.forget = slot => { const notes = JSON.parse(box.get('stay-put-account')); delete notes.saves[slot]; box.set('stay-put-account', JSON.stringify(notes)) }
     self.send = user => { self.user = user; return sync.sendChanges(user) }
@@ -242,11 +252,11 @@ test('someone else signing in on the same device never mixes the saves', async (
   await pc.check('ada')
   pc.play('1', 'not sent yet')
   await pc.check('ben')
-  assert.deepEqual([pc.at('1'), pc.asked], [null, 1])
+  assert.deepEqual([pc.at('1'), pc.asked], [null, 0])
   pc.play('1', 'ben’s')
   await pc.check('ben')
   await pc.check('ada')
-  assert.deepEqual([pc.at('1'), pc.asked], [['ada’s', 'not sent yet'], 1])
+  assert.deepEqual([pc.at('1'), pc.asked], [['ada’s', 'not sent yet'], 0])
 
   const other = device()
   await other.check('ben')
@@ -264,6 +274,10 @@ test('nothing gets lost or mixed up when there is no room to switch between acco
     for (const slot of ['1', '2']) pc.play(slot, 'ben’s')
     await pc.check('ben')
     pc.play('1', 'not sent either')
+    if (noRoom === 'notes') {
+      pc.noRoom = noRoom
+      assert.throws(() => pc.signOut(), /room/)
+    }
 
     pc.noRoom = noRoom
     await assert.rejects(pc.check('ada'), /room/, noRoom)
@@ -290,26 +304,136 @@ test('an answer that arrives after someone else signed in doesn’t count for th
   const late = pc.send('ada')
   await new Promise(resolve => setTimeout(resolve, 20))
   pc.delay = undefined
-  pc.bring = true
   await pc.check('ben')
   answer()
   await late
-  assert.deepEqual([pc.at('1'), pc.at('2')], [['ben’s'], ['a', 'b']])
+  assert.deepEqual(pc.at('1'), ['ben’s'])
   phone.play('1', 'more')
   await phone.send('ben')
   await pc.check('ben')
-  assert.deepEqual([pc.at('1'), pc.at('2')], [['ben’s', 'more'], ['a', 'b']])
+  assert.deepEqual(pc.at('1'), ['ben’s', 'more'])
+  await pc.check('ada')
+  assert.deepEqual([pc.at('1'), pc.asked], [['a', 'b'], 0])
 })
 
-test('a new account can start with a copy of the saves on the device', async () => {
+test('signing out hides a player’s saves until they are back, even if the store can’t be reached', async () => {
   const { device } = setUp(), pc = device()
   pc.play('1', 'a')
   await pc.check('ada')
-  pc.bring = true
-  await pc.check('ada2')
+  pc.play('1', 'not sent yet')
+  assert.equal(pc.signOut(), undefined)
+  assert.equal(pc.at('1'), null)
+
+  pc.online = false
+  await assert.rejects(pc.check('ada'))
+  assert.deepEqual(pc.at('1'), ['a', 'not sent yet'])
+  pc.online = true
+  assert.equal(await pc.check('ada'), 'saved')
   const phone = device()
-  await phone.check('ada2')
-  assert.deepEqual([pc.at('1'), phone.at('1')], [['a'], ['a']])
+  await phone.check('ada')
+  assert.deepEqual([phone.at('1'), pc.asked], [['a', 'not sent yet'], 0])
+})
+
+test('a player whose sign-in ran out carries on with their own save', async () => {
+  const { device } = setUp(), pc = device(), phone = device()
+  pc.play('1', 'a')
+  await pc.check('ada')
+  for (const did of ['b', 'c']) {
+    pc.runOut()
+    pc.play('1', did)
+  }
+  assert.deepEqual(pc.at('1'), ['a', 'b', 'c'])
+  await pc.check('ben')
+  assert.equal(pc.at('1'), null)
+  await pc.check('ada')
+  await phone.check('ada')
+  assert.deepEqual([phone.at('1'), pc.asked], [['a', 'b', 'c'], 0])
+})
+
+test('what a guest did joins whoever signs in, beside what they hadn’t sent yet', async () => {
+  const { device } = setUp(), pc = device(), phone = device()
+  pc.play('1', 'a')
+  await pc.check('ada')
+  pc.play('1', 'not sent yet')
+  pc.signOut()
+  pc.play('1', 'guest')
+  assert.equal(await pc.check('ada'), 'saved')
+  assert.deepEqual([pc.at('1'), pc.at('2')], [['a', 'not sent yet'], ['guest']])
+  await phone.check('ada')
+  assert.deepEqual([phone.at('1'), phone.at('2'), pc.asked], [['a', 'not sent yet'], ['guest'], 0])
+
+  // Then the guest has none any more.
+  pc.signOut()
+  assert.deepEqual([pc.at('1'), pc.at('2')], [null, null])
+  await pc.check('ben')
+  assert.deepEqual([pc.at('1'), pc.at('2')], [null, null])
+})
+
+test('a guest’s saves that an older version of this script put aside join whoever is signed in', async () => {
+  const { device } = setUp(), pc = device()
+  pc.play('1', 'a')
+  await pc.check('ada')
+  const notes = JSON.parse(pc.box.get('stay-put-account'))
+  pc.box.set('stay-put-account', JSON.stringify({ ...notes, aside: { guest: { saves: {}, data: { 1: '["guest"]' } } } }))
+  assert.equal(await pc.check('ada'), 'saved')
+  assert.deepEqual([pc.at('1'), pc.at('2')], [['a'], ['guest']])
+})
+
+for (const [choice, kept, other] of [['here', ['guest'], ['1', 'not sent yet']], ['online', ['1', 'not sent yet'], ['guest']]]) {
+  test(`without an empty slot for what a guest did, the player picks ${choice} and the other one can be restored`, async () => {
+    const { as, device } = setUp(), pc = device(), phone = device()
+    for (const slot of ['1', '2', '3']) pc.play(slot, slot)
+    await pc.check('ada')
+    pc.play('1', 'not sent yet')
+    pc.signOut()
+    pc.play('1', 'guest')
+
+    // It waits for as long as they don’t pick, and what they do until then is sent too.
+    assert.equal(await pc.check('ada'), 'waiting')
+    pc.idle = false
+    pc.play('2', 'more')
+    assert.equal(await pc.send('ada'), false)
+    assert.equal(await pc.check('ada'), 'waiting')
+    pc.runOut()
+    pc.idle = true
+    await phone.check('ada')
+    assert.deepEqual([phone.at('1'), phone.at('2')], [['1', 'not sent yet'], ['2', 'more']])
+
+    pc.choice = choice
+    assert.equal(await pc.check('ada'), 'saved')
+    assert.equal(await pc.send('ada'), true)
+    await phone.check('ada')
+    assert.deepEqual([pc.at('1'), phone.at('1'), pc.asked], [kept, kept, 2])
+    const copies = (await as('ada')('all')).copies.filter(({ why }) => why === 'replaced')
+    assert.deepEqual(await Promise.all(copies.map(async ({ id }) => JSON.parse(await as('ada')('read', { id })))), [other])
+  })
+}
+
+test('a page that closes while the saves change hands loses and mixes nothing', async () => {
+  for (const slot of ['1', '2']) for (const [from, to] of [['ada', null], ['ada', 'ben'], [null, 'ada']]) for (const played of [false, true]) {
+    const { device } = setUp(), pc = device(), what = `${from} to ${to}, closed at ${slot}`
+    await pc.check('ben')
+    for (const slot of ['1', '2']) pc.play(slot, 'ben')
+    await pc.check('ada')
+    for (const slot of ['1', '2']) pc.play(slot, 'ada')
+    if (!from) {
+      pc.signOut()
+      for (const slot of ['1', '2']) pc.play(slot, 'guest')
+    }
+    pc.closes = slot
+    await assert.rejects(async () => to ? pc.check(to) : pc.signOut(), CLOSED, what)
+    pc.closes = pc.closed = undefined
+    if (played) pc.play('3', 'later')
+
+    // The next page may not know who is here yet.
+    pc.runOut()
+    if (to) await pc.check(to)
+    assert.deepEqual([pc.at('1'), pc.at('2')], to ? [[to], [to]] : [null, null], what)
+    const everywhere = [...pc.saves.values(), pc.box.get('stay-put-account')].join()
+    for (const did of ['ben', 'ada', ...from ? [] : ['guest'], ...played ? ['later'] : []]) assert.ok(everywhere.includes(did), `${what}: ${did}`)
+    await pc.check('ada')
+    assert.deepEqual([pc.at('1'), pc.at('2')], [['ada'], ['ada']], what)
+  }
 })
 
 test('erasing a save reaches other devices, unless they played on', async () => {
@@ -467,10 +591,10 @@ test('no progress is ever lost, whatever order things happen in', async () => {
   for (let round = 0; round < 400; round++) {
     const { backend, as, device } = setUp(), devices = [device(), device()], done = new Set(), log = []
     for (let step = 0; step < 24; step++) {
-      const it = devices[random(2)], slot = `${1 + random(3)}`, user = random(6) ? 'ada' : 'ben', event = `${round}.${step}`
-      Object.assign(it, { online: random(8) > 0, answers: random(8) > 0, idle: random(4) > 0, choice: ['here', 'online', undefined][random(3)], bring: !random(2) })
-      const action = random(6)
-      log.push([devices.indexOf(it), action, slot, user, it.online, it.answers, it.idle, it.choice, it.bring].join(' '))
+      const it = devices[random(2)], slot = `${1 + random(3)}`, user = random(3) ? 'ada' : 'ben', event = `${round}.${step}`
+      Object.assign(it, { online: random(8) > 0, answers: random(8) > 0, idle: random(4) > 0, choice: ['here', 'online', undefined][random(3)], closes: [undefined, undefined, undefined, '1', '2', '3'][random(6)], closed: false })
+      const action = random(7)
+      log.push([devices.indexOf(it), action, slot, user, it.online, it.answers, it.idle, it.choice, it.closes].join(' '))
       if (action < 2) { it.play(slot, event); done.add(event) }
       else if (action === 2) await it.send(user).catch(() => {})
       else if (action === 3) {
@@ -478,6 +602,7 @@ test('no progress is ever lost, whatever order things happen in', async () => {
         copies.sort((a, b) => a.id < b.id ? -1 : 1)
         if (copies.length) await as(user)('restore', { id: copies[random(copies.length)].id })
       }
+      else if (action === 4) try { random(2) ? it.signOut() : it.runOut() } catch { /* It closed. */ }
       else await it.check(user).catch(() => {})
     }
     const stored = await backend.run(async ctx => [...await ctx.db.query('saves').collect(), ...await ctx.db.query('copies').collect()].map(({ data }) => data ?? ''))
@@ -485,7 +610,7 @@ test('no progress is ever lost, whatever order things happen in', async () => {
     for (const event of done) assert.ok(everywhere.includes(`${event}"`) || everywhere.includes(`${event}\\"`), `Lost ${event} after:\n${log.join('\n')}`)
 
     // Once everything is reachable again, one player's devices end up the same.
-    for (const it of devices) Object.assign(it, { online: true, answers: true, idle: true, choice: 'online', bring: false })
+    for (const it of devices) Object.assign(it, { online: true, answers: true, idle: true, choice: 'online', closes: undefined, closed: false })
     for (const it of [...devices, ...devices]) assert.equal(await it.check('ada'), 'saved')
     assert.deepEqual(Object.fromEntries(devices[0].saves), Object.fromEntries(devices[1].saves), `Different saves after:\n${log.join('\n')}`)
   }

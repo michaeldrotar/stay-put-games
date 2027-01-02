@@ -3,6 +3,14 @@
 import { GAMES, MAX_DATA } from './games.js'
 
 const KEY = 'stay-put-account'
+// Owns what is on screen after someone signed out. Until anyone signs in, nobody does.
+const GUEST = 'guest'
+// Goes before the next owner's ID while saves change hands. Everything is put aside then, so what the slots hold counts for nobody.
+const MOVING = 'to '
+// Goes before a player's ID, for saves of theirs that have no slot yet.
+const MORE = 'more '
+// Who was last seen signed in here, and the `since` of session.js's `hands` at that time.
+const SEEN = 'stay-put-seen'
 
 // A short fingerprint, to tell if a save changed since it was last sent.
 export function print(text) {
@@ -24,7 +32,7 @@ export function createSync(game, store, box = localStorage) {
   // Two saves with the same mark hold the same progress.
   const mark = data => print(data && game.progress ? game.progress(data) : data)
   // `user` is whose saves these are. `saves` has what the account held of each when they last matched.
-  // `aside` holds the saves of other people who signed in here, until they are back.
+  // `aside` holds the saves of everyone else who signed in here, until they are back. Older versions of this script read these notes too.
   const load = () => {
     let state
     try { state = JSON.parse(box.getItem(KEY)) } catch { /* Damaged, so everything is compared again. */ }
@@ -117,42 +125,131 @@ export function createSync(game, store, box = localStorage) {
     return take(slot, row) ? undefined : 'unreadable'
   }
 
-  // Saves that belong to someone else are put aside for them. A new account can start with a copy of them.
-  async function settleOwner(user) {
-    const { user: before, aside: { [user]: own } } = load()
-    if (before === user) return true
-    if (!before) { change(state => { state.user = user }); return true }
-    if (!game.idle() || slots.some(slot => game.read(slot) === undefined)) return false
-    const here = () => Object.fromEntries(slots.map(slot => [slot, game.read(slot)]).filter(([, save]) => save !== null))
-    const put = saves => slots.map(slot => game.write(slot, saves[slot] ?? null)).every(done => done !== false)
-    const bring = !own && Object.keys(here()).length > 0 && await game.adopt(Object.values(here()))
-    // Everyone's saves stay put aside until the switch worked, because the device can run out of room at any point.
-    const data = here()
-    change(state => { state.aside[before] = { saves: state.saves, data } })
+  const more = (user, state = load()) => state.aside[MORE + user] ?? []
+  const addMore = (state, user, saves) => {
+    if (saves.length) state.aside[MORE + user] = [...more(user, state), ...saves.map(([slot, data]) => ({ slot, data }))]
+  }
+  const dropMore = (user, data) => change(state => {
+    const left = more(user, state).filter(save => save.data !== data)
+    if (left.length) state.aside[MORE + user] = left
+    else delete state.aside[MORE + user]
+  })
+
+  const moveMore = (state, from, to) => {
+    addMore(state, to, more(from, state).map(({ slot, data }) => [slot, data]))
+    delete state.aside[MORE + from]
+  }
+
+  const seen = player => {
     try {
-      if (!bring && !put(own?.data ?? {})) throw new Error('This device has no room for the saves of whoever signed in.')
+      const { user, since } = JSON.parse(box.getItem(SEEN))
+      if (user === player) return since
+    } catch { /* Nobody was. */ }
+  }
+  const noteSeen = (user, since) => { if (seen(user) !== since) try { box.setItem(SEEN, JSON.stringify({ user, since })) } catch { /* No room. */ } }
+
+  // Shows the saves of `next`, or null for nobody who is signed in, and puts those of whoever was here aside. Gives why that has to wait.
+  // A guest's saves go to whoever signs in. Someone whose sign-in ran out keeps theirs on screen, until this browser changes hands.
+  function switchTo(next, { since } = {}) {
+    const { user: before, saves, aside } = load(), moving = before?.startsWith(MOVING), guest = !before || before === GUEST
+    // This finishes what was interrupted, such as by the page closing.
+    if (next === null) next = moving ? before.slice(MOVING.length) : guest || since && seen(before) !== since ? GUEST : before
+    if (next !== GUEST && (aside[GUEST] || more(GUEST).length)) change(state => {
+      // An older version of this script put a guest's saves aside as if they were someone's.
+      addMore(state, GUEST, Object.entries(state.aside[GUEST]?.data ?? {}))
+      delete state.aside[GUEST]
+      moveMore(state, GUEST, next)
+    })
+    if (before === next || !before && next === GUEST) {
+      if (next === GUEST && more(GUEST).length && game.idle()) placeMore(GUEST)
+      return
+    }
+    const own = aside[next], notes = box.getItem(KEY)
+    if (guest && !own) return void change(state => { state.user = next })
+    if (slots.some(slot => game.read(slot) === undefined)) return 'unreadable'
+    if (!game.idle()) return 'waiting'
+
+    const data = Object.fromEntries(slots.map(slot => [slot, game.read(slot)]).filter(([, save]) => save !== null))
+    const put = saves => slots.map(slot => game.read(slot) === (saves[slot] ?? null) || game.write(slot, saves[slot] ?? null)).every(done => done !== false)
+    // After an interruption everything is put aside already, except what was played since.
+    const known = moving && new Set(Object.values(aside).flatMap(entry => Array.isArray(entry) ? entry.map(save => save.data) : Object.values(entry.data)).map(mark))
+    const played = moving ? Object.entries(data).filter(([, save]) => !known.has(mark(save))) : []
+    change(state => {
+      if (!guest && !moving) state.aside[before] = { saves, data, seen: seen(before) }
+      else if (next !== GUEST) addMore(state, next, moving ? played : Object.entries(data))
+      state.user = MOVING + next
+      state.saves = {}
+    })
+    try {
+      if (!put(own?.data ?? (next === GUEST ? Object.fromEntries(played) : {}))) throw new Error('This device has no room to change whose saves are here.')
       change(state => {
-        delete state.aside[user]
+        delete state.aside[next]
         state.saves = own?.saves ?? {}
-        state.user = user
+        state.user = next
       })
     } catch (error) {
-      if (put(data)) change(state => { delete state.aside[before] })
+      if (put(data)) box.setItem(KEY, notes)
       throw error
     }
-    return true
+    placeMore(next)
+  }
+
+  // Gives each save without a slot an empty one, as far as there are any. Returns the slots it used.
+  function placeMore(user, rows = {}) {
+    const used = []
+    for (const { slot: wanted, data } of more(user)) {
+      if (!slots.some(slot => mark(game.read(slot)) === mark(data))) {
+        const free = [wanted, ...slots].find(slot => game.read(slot) === null && isSent(slot) && (rows[slot]?.gone ?? true))
+        if (!free || !game.write(free, data)) continue
+        forget(free)
+        used.push(free)
+      }
+      dropMore(user, data)
+    }
+    return used
+  }
+
+  // Asks about a save that found no empty slot. The one in its slot has just been saved online.
+  async function settleMore(user, { slot, data }, savedAt = Date.now()) {
+    if (data.length > MAX_DATA) return 'large'
+    if (!game.idle()) return 'waiting'
+    const other = game.read(slot), at = { game: game.id, slot, data, version: game.version, note: game.describe(data).slice(0, 80) }
+    const choice = await game.choose({ slot, here: data, online: other, savedAt, guest: true })
+    if (choice === 'online') await store('setAside', at)
+    else if (choice !== 'here' || !isSent(slot)) return 'waiting'
+    else {
+      const { newer, revision } = await store('push', { ...at, base: load().saves[slot]?.revision ?? 0, chosen: true })
+      // If they carried on with the other one in the meantime, they are asked again.
+      if (newer || game.read(slot) !== other || !game.idle()) return 'waiting'
+      if (!take(slot, { data, revision })) return 'unreadable'
+    }
+    dropMore(user, data)
   }
 
   return {
-    // Whether the saves on this device were last sent by `user`.
-    owner: () => load().user,
+    // Whose saves are on screen. Nobody's for a guest.
+    owner: () => { const { user } = load(); return user === GUEST || user?.startsWith(MOVING) ? null : user },
+    // Whether saves of someone who signed out are waiting here.
+    away: () => Object.values(load().aside).some(({ data }) => data && Object.keys(data).length),
+    switchTo,
 
     // Compares everything. Gives 'saved', or why something has to wait.
-    async check(user) {
-      if (!await settleOwner(user)) return 'waiting'
+    // `hands` is from session.js, at the moment that `user` was seen signed in.
+    async check(user, hands = {}) {
+      const wait = switchTo(user, hands)
+      if (wait) return wait
+      noteSeen(user, hands.since)
       const { saves } = load(), have = Object.fromEntries(Object.entries(saves).map(([slot, { revision }]) => [slot, revision]))
       const rows = Object.fromEntries((await store('pull', { game: game.id, have })).map(row => [row.slot, row]))
       let status = 'saved'
+      // A question for the player comes before anything else there is to say.
+      const say = result => { if (result && status !== 'waiting') status = typeof result === 'string' ? result : 'waiting' }
+      // Only this save was turned down, so the others go on.
+      const turnedDown = error => {
+        if (!error.refused) throw error
+        console.warn('Stay Put Games account:', error)
+        return 'offline'
+      }
       for (const slot of slots) {
         // A save that was sent while the rows were on their way is newer than its row.
         const { revision = 0 } = load().saves[slot] ?? {}
@@ -160,16 +257,14 @@ export function createSync(game, store, box = localStorage) {
         let result = rows[slot]
         // Another device can save at the same moment, so this looks again a few times.
         for (let tries = 0; tries < 4; tries++) {
-          try { result = await settle(slot, result, rows) } catch (error) {
-            // Only this save was turned down, so the others go on.
-            if (!error.refused) throw error
-            console.warn('Stay Put Games account:', error)
-            result = 'offline'
-          }
+          try { result = await settle(slot, result, rows) } catch (error) { result = turnedDown(error) }
           if (typeof result !== 'object') break
         }
-        // A question for the player comes before anything else there is to say.
-        if (result && status !== 'waiting') status = typeof result === 'string' ? result : 'waiting'
+        say(result)
+      }
+      if (status === 'saved' && more(user).length) {
+        for (const slot of game.idle() ? placeMore(user, rows) : []) say(await send(slot, rows[slot]?.revision ?? 0).catch(turnedDown))
+        for (const save of more(user)) say(await settleMore(user, save, rows[save.slot]?.savedAt).catch(turnedDown))
       }
       return status
     },
@@ -181,7 +276,7 @@ export function createSync(game, store, box = localStorage) {
       const sent = await Promise.allSettled(changed.map(slot => send(slot, saves[slot]?.revision ?? 0, { leaving })))
       const failed = sent.find(({ status, reason }) => status === 'rejected' && !reason.refused)
       if (failed) throw failed.reason
-      return sent.every(({ status, value }) => status === 'fulfilled' && !value)
+      return sent.every(({ status, value }) => status === 'fulfilled' && !value) && !more(user).length
     },
   }
 }

@@ -203,8 +203,9 @@ To add a game:
    ```
 
 3. Give the player a button that calls `account.signIn()`, or a link to `ACCOUNT_PAGE` once they are signed in. It leaves for [the sign-in page](public/sign-in/index.html), which brings them back, so offer it where nothing can be lost.
-4. Call `account.check()` when the game becomes idle, if `status` is `waiting`.
-5. Add the account to the game's privacy page.
+4. Call `account.check()` when the game becomes idle, if `status` is `waiting`, also while nobody is signed in.
+5. While `signedIn` is `false`, say what `account.left()` tells about the last player: `'out'` if they signed out and their saves wait on this device, `'ended'` if their sign-in ran out and they can play on with a save that isn't going online, or `null`.
+6. Add the account to the game's privacy page.
 
 `game` is an object with:
 
@@ -213,13 +214,12 @@ To add a game:
 | `id`, `version` | Its name in `games.js`, and the number of its save format. An older version never replaces a newer save. |
 | `read(slot)` | The save as text, `null` if there is none, or `undefined` if there is one that can't be read |
 | `write(slot, text)` | Stores it on the device, or erases it for `null`. Gives `false` if that didn't work. |
-| `idle()` | Whether saves can be replaced now, such as on the title screen |
+| `idle()` | Whether saves can be replaced now, such as on the title screen. Then `read` has to give everything up to this moment. |
 | `describe(text)` | A short line that tells the player which save it is |
 | `progress(text)` | Optional. The part of a save that matters, such as everything except the play time. If only the rest differs, nothing is sent and nobody is asked. |
 | `score(text)` | Optional. A number that only goes up as the player gets further, such as finished runs. Leave out what can be spent, and time. |
 | `started(text)` | Optional. What tells one playthrough from every other, such as when it was started |
-| `choose({ slot, here, online, savedAt })` | Asks which of two versions to use. Gives `'here'`, `'online'`, or nothing to ask later. |
-| `adopt(texts)` | Asks whether a new account should start with a copy of what another account saved on this device |
+| `choose({ slot, here, online, savedAt, guest })` | Asks which of two versions to use. Gives `'here'`, `'online'`, or nothing to ask later. With `guest`, the one from here was played while signed out, and the other one is in the slot already. |
 
 `status` is `saving`, `saved`, `offline`, `waiting`, `outdated` (the game has to be reloaded), `unreadable`, `large` (a save is over 200,000 characters, so it's only on the device) or `null`. For one that the game doesn't know, say the same as for `offline`. [Riftwright](https://github.com/michaeldrotar/riftwright/blob/main/src/ui/online.tsx) is an example.
 
@@ -230,10 +230,13 @@ The script's notes on what the account holds are in the JSON in `localStorage['s
 
 Nobody loses progress:
 
-- A guest's save goes into their account when they sign in. If the account already has another one there, it moves to an empty slot.
+- A guest's save goes into the account of whoever signs in, and then the guest has none. If the account already has another one there, it moves to an empty slot. Without one, the player chooses.
 - When two devices both moved on, the player chooses. The other version is kept, and can be restored from [the account page](public/account/index.html).
 - When a save has a lower `score` than the one it replaces, or another `started`, the one it replaces is kept in the same way.
-- When someone else signs in on the same device, the saves there are put aside until their player is back.
+- Each account has its own saves on the device. They are put aside when their player signs out or someone else signs in, with what wasn't online yet, and come back when they sign in again. Nobody else is offered them.
+- Someone whose sign-in ran out keeps their saves on screen and plays on with them, until someone signs out or someone else signs in.
+
+Clerk can't tell whether someone signed out or their sign-in ran out. So [session.js](public/account/session.js) keeps a cookie for every `stayputgames.com` address that says when the browser last changed hands. Kids' games get it too, so it never says who it was.
 
 The store keeps the last 10 replaced versions of each save, and one earlier copy from each of the last 3 days it changed.
 
