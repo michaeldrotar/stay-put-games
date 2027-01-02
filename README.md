@@ -9,6 +9,18 @@ npm test         # needs `npx playwright install chromium` once
 npm run render   # redraws the intro videos and the homepage's pictures and sound, in about two minutes
 ```
 
+## Test a game without the live site
+
+Every visit to the live site counts against Vercel's 1,000,000 requests a month, which all the games share. So a game on this computer gets this site's shared files, such as the strip and sign-in, from a small server of its own. Add this repo to the game's `devDependencies`, as `https://github.com/michaeldrotar/stay-put-games/archive/<commit>.tar.gz`, and its plugin to the game's Vite settings:
+
+```js
+import { studio } from 'stay-put-games/local'
+
+export default defineConfig({ plugins: [studio()] })
+```
+
+[It](local/index.js) swaps `https://www.stayputgames.com` for the local address in the development server, and in what Playwright's tests build. A build to publish keeps the live address. Holidays have fixed lengths there. To try a change to a shared file, run `npm link ../stay-put-games` in the game.
+
 ## Use the intro in a game
 
 ```js

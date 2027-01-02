@@ -2,6 +2,12 @@
   "name": "stay-put-games",
   "private": true,
   "type": "module",
+  "exports": {
+    "./local": {
+      "types": "./local/index.d.ts",
+      "default": "./local/index.js"
+    }
+  },
   "scripts": {
     "test": "node --test --test-force-exit test/*.test.js",
     "dev": "serve -C public",
@@ -14,14 +20,13 @@
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
     "axe-core": "^4.14.1",
+    "convex": "^1.52.0",
     "convex-test": "^0.0.76",
     "ffmpeg-static": "^5.3.0",
     "playwright": "^1.66.1",
     "serve": "^14.2.8",
-    "stubworks": "https://github.com/michaeldrotar/stubworks/releases/download/v0.3.0/stubworks-0.3.0.tgz"
-  },
-  "dependencies": {
-    "convex": "^1.52.0",
-    "standardwebhooks": "^1.4.2"
+    "standardwebhooks": "^1.4.2",
+    "stubworks": "https://github.com/michaeldrotar/stubworks/releases/download/v0.3.0/stubworks-0.3.0.tgz",
+    "vite": "^8.4.6"
   }
 }
