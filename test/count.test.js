@@ -64,6 +64,11 @@ test('a visit says which site and page it was, and where it came from', () => {
   })
 })
 
+test('a visit says which language the browser is in', () => {
+  const { sent: [visit] } = open('https://www.stayputgames.com/', { browser: { language: 'pt-BR' } })
+  assert.equal(visit.properties.$browser_language, 'pt-BR')
+})
+
 test('a save, an email address or a cookie never leaves with a visit', () => {
   const { sent } = open('https://parallaxascension.stayputgames.com/?utm_campaign=ada@example.com&code=private#moved=private', { referrer: 'https://example.com/private' })
   assert.doesNotMatch(JSON.stringify(sent), /private|ada/)
