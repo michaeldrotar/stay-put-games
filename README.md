@@ -406,6 +406,8 @@ Vercel counts every request, also those that its own cache answers, so only what
 
 So a fix to the strip or sign-in can take one more page to reach someone who has just been here. The rules also count for a file that isn't there, which someone can run into in the seconds in which a site is published. That's why nothing is kept for longer than a week.
 
+Each rule also sends `Age: 0`. Otherwise Vercel says how long its own copy has been there, browsers count that time too, and a minute after a site is published they would ask for everything on every page again.
+
 ## Publishing
 
 Merging to `main` publishes nothing, here or in the games' repos and [michaeldrotar.com](https://github.com/michaeldrotar/michaeldrotar.com), so that a busy day stays within Vercel's 100 free deployments. A scheduled T3 Code task on Michael's PC publishes them at about 5 am Eastern every night, after it checks the [demo videos](#demo-videos). To publish sooner:
