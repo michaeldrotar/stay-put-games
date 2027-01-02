@@ -148,9 +148,23 @@ export function createSync(game, store, box = localStorage) {
   }
   const noteSeen = (user, since) => { if (seen(user) !== since) try { box.setItem(SEEN, JSON.stringify({ user, since })) } catch { /* No room. */ } }
 
+  // The saves of an account that was deleted on this device belong to nobody any more, so they are a guest's.
+  function release(deleted) {
+    const { user, aside } = load(), others = Object.keys(aside).filter(id => deleted.includes(aside[id].seen)), own = deleted.includes(seen(user))
+    if (own || others.length) change(state => {
+      for (const id of others) {
+        addMore(state, GUEST, Object.entries(state.aside[id].data))
+        delete state.aside[id]
+      }
+      for (const id of own ? [user, ...others] : others) moveMore(state, id, GUEST)
+      if (own) Object.assign(state, { user: GUEST, saves: {} })
+    })
+  }
+
   // Shows the saves of `next`, or null for nobody who is signed in, and puts those of whoever was here aside. Gives why that has to wait.
   // A guest's saves go to whoever signs in. Someone whose sign-in ran out keeps theirs on screen, until this browser changes hands.
-  function switchTo(next, { since } = {}) {
+  function switchTo(next, { since, deleted = [] } = {}) {
+    release(deleted)
     const { user: before, saves, aside } = load(), moving = before?.startsWith(MOVING), guest = !before || before === GUEST
     // This finishes what was interrupted, such as by the page closing.
     if (next === null) next = moving ? before.slice(MOVING.length) : guest || since && seen(before) !== since ? GUEST : before

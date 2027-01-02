@@ -25,12 +25,12 @@ export const maySignedIn = () => /(^|; )__client_uat\w*=[1-9]/.test(document.coo
 // When this browser last changed hands: someone signed out, or someone else signed in. A game hides a player's saves if that happened since it last saw them.
 // Clerk's own cookies are the same after signing out as after a sign-in that ran out. Every stayputgames.com address gets this, so it never says who it was.
 const HANDS = 'stay-put-hands'
-const cookie = name => document.cookie.match(new RegExp(`(?:^|; )${name}=(\\d+)`))?.[1]
+const cookie = name => document.cookie.match(new RegExp(`(?:^|; )${name}=([\\d.]+)`))?.[1]
 // This is the longest that browsers keep a cookie.
 const setCookie = (name, value) => { document.cookie = `${name}=${value}; path=/; max-age=34560000; samesite=lax${LOCAL ? '' : '; domain=stayputgames.com; secure'}` }
 // The time in minutes, but always another one than before.
 const changeHands = () => setCookie(HANDS, Math.max(Math.floor(Date.now() / 60_000), +(cookie(HANDS) ?? 0) + 1))
-export const hands = () => ({ since: cookie(HANDS) })
+export const hands = () => ({ since: cookie(HANDS), deleted: cookie(DELETED)?.split('.') ?? [] })
 
 // Only the studio's own site, where everyone signs in, notes who it was each time. It stays in the browser.
 const AT_HOME = new URL(import.meta.url).origin === location.origin
@@ -42,7 +42,16 @@ function takeHold(user) {
   writeOwners({ ...owners, [cookie(HANDS)]: user })
 }
 
-if (available && cookie(HANDS)) setCookie(HANDS, cookie(HANDS)) // Every visit keeps it for longer.
+// Which of those times belong to accounts that were deleted here. Their saves are a guest's then. sync.js does that in `release`.
+const DELETED = 'stay-put-deleted'
+export function noteDeleted(user) {
+  const owners = Object.entries(readOwners()), times = owners.filter(([, owner]) => owner === user).map(([since]) => since)
+  setCookie(DELETED, [...hands().deleted, ...times].slice(-50).join('.'))
+  writeOwners(Object.fromEntries(owners.filter(([, owner]) => owner !== user)))
+  changeHands()
+}
+
+if (available) for (const name of [HANDS, DELETED]) if (cookie(name)) setCookie(name, cookie(name)) // Every visit keeps them for longer.
 
 // Signing out goes through here wherever its button is.
 function noteSignOut(clerk) {

@@ -41,7 +41,7 @@ window.Clerk = {
 }`
 
 // Any other page of ours, such as the account page.
-const PAGE = `<!DOCTYPE html><title>Another page</title><script type="module">import { followUser, openSession } from '/account/session.js'; await followUser(() => {}); window.signOut = async () => (await openSession()).signOut(() => {})</script>`
+const PAGE = `<!DOCTYPE html><title>Another page</title><script type="module">import { followUser, noteDeleted, openSession } from '/account/session.js'; await followUser(() => {}); window.signOut = async () => (await openSession()).signOut(() => {}); window.noteDeleted = noteDeleted</script>`
 
 // The real script in a real browser, with the real store behind it. `site` can make things go wrong.
 async function open(t) {
@@ -175,6 +175,24 @@ test('what every stayputgames.com address gets never says who signed in', async 
   await told('saved')
   await SIGN_OUT(await tab('other'))
   assert.match(await page.evaluate(() => document.cookie.split('; ').filter(cookie => cookie.startsWith('stay-put')).join()), /^stay-put-hands=\d+$/)
+})
+
+test('the save of an account that was deleted while the game was closed joins whoever signs in next', async t => {
+  const { page, start, play, told, shown, signIn, tab, site } = await open(t)
+  await start()
+  await told('saved')
+  await play('1', 'a')
+  await page.goto('about:blank')
+  const other = await tab('other')
+  await other.waitForFunction(() => window.noteDeleted)
+  await other.evaluate(() => noteDeleted('ada'))
+  site.user = null
+  await start()
+  await shown(['["a"]', null])
+  await signIn('new')
+  await start()
+  await told('saved')
+  await shown(['["a"]', 'ended'])
 })
 
 test('two open tabs agree on whose save is on screen', async t => {
