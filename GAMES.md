@@ -15,6 +15,7 @@ What the games' sites share. A rule that only one game needs goes in that game's
 - **Online matches:** use the shared [relay passes](README.md#relay-passes), and work without one too. Never give a game a Cloudflare key of its own, because the relay costs money past its free amount.
 - **Typing with a controller:** a game that can be played with a controller opens the shared [keyboard](README.md#type-with-a-controller) for its text fields, in its own look.
 - **Testing:** tests, recordings, measurements and development never ask a live site for anything. The studio's shared files come from [a local server](README.md#test-a-game-without-the-live-site).
+- **Requests:** every file that a page asks for counts against the 1,000,000 a month that all the sites share. Scripts that several pages use go in one file, and the game's `vercel.json` says [how long browsers keep files](README.md#how-long-browsers-keep-files).
 - **Publishing:** merging to `main` publishes nothing. Changes go out [overnight](README.md#publishing). Publish sooner only when asked to.
 - **Price:** everything is in beta. Copy may say that something is free now, but never promise that it will stay free.
 
@@ -23,5 +24,6 @@ What the games' sites share. A rule that only one game needs goes in that game's
 1. Start its AGENTS.md from [Parallax Ascension's](https://github.com/michaeldrotar/parallax-ascension/blob/main/AGENTS.md).
 2. Add its repo and Vercel project to [sites.js](nightly/sites.js), and put `"git": { "deploymentEnabled": false }` in its `vercel.json`.
 3. Add the [local copy of the shared files](README.md#test-a-game-without-the-live-site) to its Vite settings.
-4. Make `npm run media` in its repo record its [demo video](README.md#demo-videos) and still, the same way every time.
-5. Add it to the [homepage](README.md#homepage).
+4. Copy the `Cache-Control` rules from another game's `vercel.json`, which say [how long browsers keep files](README.md#how-long-browsers-keep-files).
+5. Make `npm run media` in its repo record its [demo video](README.md#demo-videos) and still, the same way every time.
+6. Add it to the [homepage](README.md#homepage).

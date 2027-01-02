@@ -394,6 +394,18 @@ A new game needs a `perf/scenes.js` in its own repo.
 
 What players get is in [PostHog](https://us.posthog.com/project/61509/dashboard/2571468): the frame rate (`fps`) and the share of time below 30 (`slow_share`) come with `game_left`, in Bellamy with `play_summary`, and in Book of Nope with `level_beaten`, `level_left` and `editor_left`. PostHog emails once a week if a game with 30 of these or more is that slow over a tenth of the time.
 
+## How long browsers keep files
+
+Vercel counts every request, also those that its own cache answers, so only what a browser keeps makes fewer of them. Each site's `vercel.json` has these rules:
+
+| Files | Kept for |
+| --- | --- |
+| Pages | Checked every time, so that a new version shows at once |
+| The games' `/assets`, which get a new name whenever they change | A week |
+| Everything else, such as the strip, sign-in and pictures | A minute. After that and for a day, the browser still shows its copy right away and gets the new one for next time |
+
+So a fix to the strip or sign-in can take one more page to reach someone who has just been here. The rules also count for a file that isn't there, which someone can run into in the seconds in which a site is published. That's why nothing is kept for longer than a week.
+
 ## Publishing
 
 Merging to `main` publishes nothing, here or in the games' repos and [michaeldrotar.com](https://github.com/michaeldrotar/michaeldrotar.com), so that a busy day stays within Vercel's 100 free deployments. A scheduled T3 Code task on Michael's PC publishes them at about 5 am Eastern every night, after it checks the [demo videos](#demo-videos). To publish sooner:
